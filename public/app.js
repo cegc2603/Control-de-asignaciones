@@ -142,7 +142,7 @@ function updateNavCounters() {
 
 
 function switchMainView(view) {
-    ['gantt', 'calendario', 'completadas', 'canceladas', 'gastos', 'proyecciones'].forEach(v => {
+    ['gantt', 'calendario', 'completadas', 'canceladas', 'gastos', 'proyecciones', 'manto'].forEach(v => {
         const pane = document.getElementById('view-' + v);
         const nav = document.getElementById('nav-' + v);
         if (pane) pane.classList.toggle('hidden', v !== view);
@@ -154,6 +154,7 @@ function switchMainView(view) {
     else if (view === 'canceladas') renderCanceladasView();
     else if (view === 'gastos') renderGastosView();
     else if (view === 'proyecciones') renderProyeccionesView();
+    else if (view === 'manto' && typeof initMantoView === 'function') initMantoView();
 }
 
 function renderCompletadasView() {

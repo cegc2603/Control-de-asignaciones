@@ -161,6 +161,240 @@ Reglas obligatorias para TODAS las fotos:
  }
 }
 
+
+const MANTO_CLASSIFY_SCHEMA = {
+ type: 'OBJECT',
+ properties: {
+  resultados: {
+   type: 'ARRAY',
+   items: {
+    type: 'OBJECT',
+    properties: {
+     nombre_archivo: { type: 'STRING', description: 'Nombre exacto del archivo evaluado.' },
+     es_evidencia: { type: 'BOOLEAN', description: 'True si es foto real de equipo o trabajo técnico. False si es captura, borrosa, selfie o ajena.' },
+     equipo: { type: 'STRING', description: "Nombre claro del equipo (ej. 'Baño María', 'Refrigerador True')." },
+     etapa: { type: 'STRING', enum: ['ANTES', 'DESPUES'], description: "'ANTES' (sucio, desarmando, revisión inicial) o 'DESPUES' (limpio, armado, funcionando)." },
+     calidad: { type: 'INTEGER', description: 'Calidad visual del 1 al 10 como evidencia.' },
+     es_duplicada: { type: 'BOOLEAN', description: 'True si es casi idéntica a otra foto mejor del mismo lote.' },
+     nota_tecnica: { type: 'STRING', description: 'Descripción técnica breve (máx 12 palabras).' }
+    },
+    required: ['nombre_archivo', 'es_evidencia', 'equipo', 'etapa', 'calidad', 'es_duplicada', 'nota_tecnica']
+   }
+  }
+ },
+ required: ['resultados']
+};
+
+const MANTO_CONSOLIDATE_SCHEMA = {
+ type: 'OBJECT',
+ properties: {
+  equipos: {
+   type: 'ARRAY',
+   items: {
+    type: 'OBJECT',
+    properties: {
+     equipo: { type: 'STRING', description: 'Nombre del equipo (si hay varios iguales, numerarlos: #1, #2, #3).' },
+     fotos_antes: { type: 'ARRAY', items: { type: 'STRING' }, description: 'Lista de nombres de archivo exactos para ANTES.' },
+     obs_antes: {
+      type: 'ARRAY',
+      items: {
+       type: 'OBJECT',
+       properties: {
+        titulo: { type: 'STRING', description: 'Título técnico corto (2 a 4 palabras).' },
+        detalle: { type: 'STRING', description: 'Descripción breve y profesional (máximo 12 palabras).' }
+       },
+       required: ['titulo', 'detalle']
+      }
+     },
+     fotos_despues: { type: 'ARRAY', items: { type: 'STRING' }, description: 'Lista de nombres de archivo exactos para DESPUÉS.' },
+     obs_despues: {
+      type: 'ARRAY',
+      items: {
+       type: 'OBJECT',
+       properties: {
+        titulo: { type: 'STRING', description: 'Título técnico corto (2 a 4 palabras).' },
+        detalle: { type: 'STRING', description: 'Descripción breve y profesional (máximo 12 palabras).' }
+       },
+       required: ['titulo', 'detalle']
+      }
+     }
+    },
+    required: ['equipo', 'fotos_antes', 'obs_antes', 'fotos_despues', 'obs_despues']
+   }
+  }
+ },
+ required: ['equipos']
+};
+
+async function verifySessionOnly(session) {
+ if (!session) return { ok: false, status: 401, error: 'Inicia sesión para usar Manto.' };
+ try {
+  const authRes = await fetch(EDGE_URL, {
+   method: 'POST',
+   headers: { 'Content-Type': 'application/json' },
+   body: JSON.stringify({ action: 'session', payload: {}, session }),
+   signal: AbortSignal.timeout(12000)
+  });
+  const authData = await authRes.json();
+  if (!authRes.ok || authData.error || authData.enabled === false) {
+   return { ok: false, status: 401, error: 'Tu sesión expiró. Recarga e inicia sesión nuevamente.' };
+  }
+  return { ok: true };
+ } catch {
+  return { ok: false, status: 502, error: 'No se pudo verificar tu sesión con el servidor.' };
+ }
+}
+
+function getMantoApiKey(req) {
+ const headerKey = String(req.headers['x-manto-gemini-key'] || '').trim();
+ return String(process.env.GEMINI_API_KEY_MANTO || headerKey || '').trim();
+}
+
+async function handleMantoClassify(req, res, session) {
+ const auth = await verifySessionOnly(session);
+ if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+
+ const apiKey = getMantoApiKey(req);
+ if (!apiKey || apiKey === 'TU_API_KEY_AQUI') {
+  return res.status(400).json({
+   code: 'MISSING_MANTO_KEY',
+   error: 'Configura GEMINI_API_KEY_MANTO en Vercel (Settings → Environment Variables) o pégala en el campo API Key de Manto.'
+  });
+ }
+
+ const body = req.body || {};
+ const photos = body.photos;
+ if (!Array.isArray(photos) || photos.length === 0 || photos.length > 20) {
+  return res.status(400).json({ error: 'Envía entre 1 y 20 fotos por lote.' });
+ }
+
+ const parts = [{
+  text:
+   `Eres un ingeniero supervisor clasificando ${photos.length} fotos cronológicas de mantenimiento preventivo.\n` +
+   `Para cada foto identifica el equipo, si corresponde a ANTES o DESPUES, su calidad (1-10), ` +
+   `si es duplicada dentro del lote y una nota técnica breve. Usa exactamente el 'nombre_archivo'.`
+ }];
+
+ for (const ph of photos) {
+  const name = String(ph?.name || '').slice(0, 220);
+  const mime = /^image\/(jpeg|png|webp)$/i.test(String(ph?.mimeType || '')) ? ph.mimeType : 'image/jpeg';
+  const data = String(ph?.data || '').replace(/^data:[^;]+;base64,/, '');
+  if (!name || !data || data.length > 3500000) {
+   return res.status(400).json({ error: `Imagen inválida o demasiado grande en el lote: ${name || 'sin nombre'}.` });
+  }
+  parts.push({ text: `Archivo: ${name}` });
+  parts.push({ inline_data: { mime_type: mime, data } });
+ }
+
+ const allowedModels = new Set(['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro']);
+ const reqModel = String(body.model || '').trim();
+ const model = allowedModels.has(reqModel) ? reqModel : 'gemini-3.5-flash-lite';
+ const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+
+ try {
+  const gRes = await fetch(url, {
+   method: 'POST',
+   headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+   body: JSON.stringify({
+    contents: [{ role: 'user', parts }],
+    generationConfig: {
+     temperature: 0.1,
+     responseMimeType: 'application/json',
+     responseSchema: MANTO_CLASSIFY_SCHEMA
+    }
+   }),
+   signal: AbortSignal.timeout(55000)
+  });
+
+  const gData = await gRes.json().catch(() => ({}));
+  if (!gRes.ok) {
+   const rawMsg = gData?.error?.message || `Error HTTP ${gRes.status} de Gemini`;
+   return res.status(gRes.status === 429 || gRes.status === 503 ? gRes.status : 502).json({
+    error: rawMsg,
+    retryable: [429, 500, 502, 503, 504].includes(gRes.status)
+   });
+  }
+
+  const textOut = gData?.candidates?.[0]?.content?.parts?.map(x => x.text || '').join('') || '';
+  if (!textOut) return res.status(502).json({ error: 'Gemini no devolvió respuesta para este lote.', retryable: true });
+  const parsed = JSON.parse(textOut);
+  return res.status(200).json({ resultados: Array.isArray(parsed?.resultados) ? parsed.resultados : [], model });
+ } catch (err) {
+  const isTimeout = ['TimeoutError', 'AbortError'].includes(err?.name);
+  return res.status(504).json({
+   error: isTimeout ? 'Gemini tardó demasiado en responder este lote.' : 'Error al procesar respuesta de Gemini.',
+   retryable: true
+  });
+ }
+}
+
+async function handleMantoConsolidate(req, res, session) {
+ const auth = await verifySessionOnly(session);
+ if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+
+ const apiKey = getMantoApiKey(req);
+ if (!apiKey || apiKey === 'TU_API_KEY_AQUI') {
+  return res.status(400).json({
+   code: 'MISSING_MANTO_KEY',
+   error: 'Configura GEMINI_API_KEY_MANTO en Vercel (Settings → Environment Variables) o pégala en el campo API Key de Manto.'
+  });
+ }
+
+ const body = req.body || {};
+ const resumen = Array.isArray(body.resumen_fotos) ? body.resumen_fotos.slice(0, 400) : [];
+ if (!resumen.length) return res.status(400).json({ error: 'No hay fotos válidas para consolidar.' });
+ const maxFotos = Math.max(1, Math.min(4, parseInt(body.max_fotos, 10) || 2));
+
+ const prompt =
+  `Listado cronológico de fotos clasificadas de mantenimiento preventivo:\n` +
+  `${JSON.stringify(resumen)}\n\n` +
+  `Agrupa por equipo respetando el orden cronológico (si hay varios iguales, numéralos #1, #2, #3...).\n` +
+  `Para cada equipo:\n` +
+  `- Elige hasta ${maxFotos} mejores 'nombre_archivo' para fotos_antes y hasta ${maxFotos} para fotos_despues.\n` +
+  `- Redacta exactamente 3 observaciones técnicas breves y profesionales para ANTES y 3 para DESPUÉS.`;
+
+ const allowedModels = new Set(['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro']);
+ const reqModel = String(body.model || '').trim();
+ const model = allowedModels.has(reqModel) ? reqModel : 'gemini-3.5-flash-lite';
+ const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+
+ try {
+  const gRes = await fetch(url, {
+   method: 'POST',
+   headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+   body: JSON.stringify({
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    generationConfig: {
+     temperature: 0.15,
+     responseMimeType: 'application/json',
+     responseSchema: MANTO_CONSOLIDATE_SCHEMA
+    }
+   }),
+   signal: AbortSignal.timeout(55000)
+  });
+
+  const gData = await gRes.json().catch(() => ({}));
+  if (!gRes.ok) {
+   const rawMsg = gData?.error?.message || `Error HTTP ${gRes.status} de Gemini`;
+   return res.status(gRes.status === 429 || gRes.status === 503 ? gRes.status : 502).json({
+    error: rawMsg,
+    retryable: [429, 500, 502, 503, 504].includes(gRes.status)
+   });
+  }
+
+  const textOut = gData?.candidates?.[0]?.content?.parts?.map(x => x.text || '').join('') || '';
+  if (!textOut) return res.status(502).json({ error: 'Gemini no devolvió equipos consolidados.', retryable: true });
+  const parsed = JSON.parse(textOut);
+  return res.status(200).json({ equipos: Array.isArray(parsed?.equipos) ? parsed.equipos : [], model });
+ } catch (err) {
+  const isTimeout = ['TimeoutError', 'AbortError'].includes(err?.name);
+  return res.status(504).json({
+   error: isTimeout ? 'Gemini tardó demasiado al consolidar equipos.' : 'Error al consolidar equipos con Gemini.',
+   retryable: true
+  });
+ }
+}
+
 export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
  res.setHeader('X-Content-Type-Options','nosniff');
@@ -170,6 +404,8 @@ export default async function handler(req,res){
  const action=new URL(req.url,'https://'+req.headers.host).pathname.split('/').filter(Boolean).at(-1);
  const session=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-bbva_session='))?.slice('__Host-bbva_session='.length)||'';
  if(action==='classify-photos')return handleClassifyPhotos(req,res,session);
+ if(action==='manto-classify')return handleMantoClassify(req,res,session);
+ if(action==='manto-consolidate')return handleMantoConsolidate(req,res,session);
  if(!['login','logout','session','state','save','users','password','user-create','user-delete','patch','history','history-detail','restore','import','export','user-permissions','regions','region-add'].includes(action))return res.status(404).json({error:'Acción no disponible.'});
  try{
   const upstream=await fetch(EDGE_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,payload:req.body||{},session}),signal:AbortSignal.timeout(25000)});

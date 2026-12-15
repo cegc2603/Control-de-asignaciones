@@ -37,10 +37,11 @@ function applyPermissionUI(){
  document.body.dataset.reactivate=String(can('assignments.edit')&&can('gantt.view'));document.body.dataset.financeView=String(can('finance.view'));document.body.dataset.expenseDelete=String(can('expenses.delete'));document.body.dataset.visitsEdit=String(can('visits.edit'));
  const badge=document.getElementById('permission-badge');badge.textContent=isAdmin()?'Administrador':hasAnyWrite()?'Acceso personalizado':'Solo lectura';badge.classList.remove('hidden');
  for(const [view,key] of Object.entries(viewPermissions))document.getElementById('nav-'+view).classList.toggle('hidden',!can(key));
- const available=Object.keys(viewPermissions).filter(v=>can(viewPermissions[v]));const active=Object.keys(viewPermissions).find(v=>document.getElementById('nav-'+v).classList.contains('active'));
- document.getElementById('access-notice').classList.toggle('hidden',available.length>0);
- if(!available.length)for(const v of Object.keys(viewPermissions))document.getElementById('view-'+v).classList.add('hidden');
- else if(!active||!available.includes(active))mainViewOriginal(available[0]);
+ const available=Object.keys(viewPermissions).filter(v=>can(viewPermissions[v]));const activeManto=document.getElementById('nav-manto')?.classList.contains('active');const active=activeManto?'manto':Object.keys(viewPermissions).find(v=>document.getElementById('nav-'+v).classList.contains('active'));
+ document.getElementById('nav-manto')?.classList.remove('hidden');
+ document.getElementById('access-notice').classList.add('hidden');
+ if(!available.length){for(const v of Object.keys(viewPermissions))document.getElementById('view-'+v).classList.add('hidden');mainViewOriginal('manto');}
+ else if(!active||(active!=='manto'&&!available.includes(active)))mainViewOriginal(available[0]);
  const buttons=[['openNewUdaModal()','assignments.create'],['openNewGastoModal()','expenses.create'],['openNewGastoForCurrentUda()','expenses.create'],['openHistory()','history.view'],['exportJSON()','data.export'],['downloadDraft()','data.export']];
  for(const [handler,key] of buttons)for(const button of document.querySelectorAll('[onclick="'+handler+'"]'))button.classList.toggle('hidden',!can(key));
  document.querySelector('[onclick="openNewUdaModal()"]').classList.toggle('hidden',!can('assignments.create')||!can('gantt.view'));
@@ -56,7 +57,7 @@ function applyPermissionUI(){
  applyNewUdaDeadlinePermissions();
 }
 const mainViewOriginal=window.switchMainView;
-window.switchMainView=function(view){if(!can(viewPermissions[view]))return permissionDenied();return mainViewOriginal(view);};
+window.switchMainView=function(view){if(view==='manto')return mainViewOriginal('manto');if(!can(viewPermissions[view]))return permissionDenied();return mainViewOriginal(view);};
 for(const [name,key] of [['openNewUdaModal','assignments.create'],['createUda','assignments.create'],['deleteCurrentUda','assignments.delete'],['openNewGastoModal','expenses.create'],['openNewGastoForCurrentUda','expenses.create'],['saveNewGasto','expenses.create'],['deleteGasto','expenses.delete'],['addVisita','visits.edit'],['removeVisita','visits.edit'],['updateGlobalSLAs','deadlines.edit'],['openHistory','history.view'],['downloadDraft','data.export']]){
  const original=window[name];window[name]=function(...args){if(!can(key)||(key==='assignments.create'&&!can('gantt.view')))return permissionDenied();return original.apply(this,args);};
 }

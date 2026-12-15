@@ -32,7 +32,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/app.css?v=20261215r">
+<link rel="stylesheet" href="/app.css?v=20261215s">
 <meta name="robots" content="noindex,nofollow">
 </head>
 <body>
@@ -96,6 +96,7 @@
         <button class="nav-tab" onclick="switchMainView('canceladas')" id="nav-canceladas"><i class="fa-solid fa-ban"></i> <span class="nav-lbl-full">Canceladas</span><span class="nav-lbl-mob">Cancel.</span> <span class="cnt" id="cnt-canc">0</span></button>
         <button class="nav-tab" onclick="switchMainView('gastos')" id="nav-gastos"><i class="fa-solid fa-receipt"></i> <span class="nav-lbl-full">Gastos</span><span class="nav-lbl-mob">Gastos</span> <span class="cnt" id="cnt-gastos">0</span></button>
         <button class="nav-tab" onclick="switchMainView('proyecciones')" id="nav-proyecciones"><i class="fa-solid fa-chart-line"></i> <span class="nav-lbl-full">Proyecciones</span><span class="nav-lbl-mob">Proyecc.</span></button>
+        <button class="nav-tab" onclick="switchMainView('manto')" id="nav-manto"><i class="fa-solid fa-wrench"></i> <span class="nav-lbl-full">Manto</span><span class="nav-lbl-mob">Manto</span></button>
       </nav>
   </header>
   <div id="draft-banner" class="draft-banner hidden" role="status">
@@ -779,6 +780,120 @@
             <tbody id="tbody-proy-cobros"></tbody>
           </table>
         </div>
+      </section>
+    </div>
+  </div>
+
+
+  <!-- VISTA MANTO — GENERADOR DE REPORTES DE MANTENIMIENTO PREVENTIVO (IT'S MAID) -->
+  <div id="view-manto" class="view-pane hidden">
+    <div class="page-wrap manto-wrap">
+      <div class="manto-hero-card">
+        <div class="manto-hero-top">
+          <div class="manto-brand-head">
+            <span class="manto-brand-badge"><i class="fa-solid fa-wrench"></i></span>
+            <div>
+              <h2>Manto · Reportes Preventivos</h2>
+              <p>Generador independiente de evidencias Antes / Después con plantilla It's Maid.</p>
+            </div>
+          </div>
+          <div class="manto-hero-pills">
+            <span class="pill pill-green" id="manto-tpl-pill">Plantilla integrada</span>
+            <span class="pill pill-aqua" id="manto-cache-pill">0 en caché</span>
+          </div>
+        </div>
+
+        <div class="manto-form-grid">
+          <div class="f">
+            <label for="manto-cliente">Cliente / Proyecto</label>
+            <input type="text" id="manto-cliente" placeholder="Ej. BD EMI" autocomplete="off" oninput="onMantoProjectNameChange()">
+          </div>
+          <div class="f">
+            <label for="manto-fecha">Fecha de servicio</label>
+            <input type="date" id="manto-fecha">
+          </div>
+          <div class="f">
+            <label for="manto-modelo">Modelo IA</label>
+            <select id="manto-modelo">
+              <option value="gemini-3.5-flash-lite" selected>gemini-3.5-flash-lite</option>
+              <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+              <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+            </select>
+          </div>
+          <div class="f">
+            <label for="manto-max-fotos">Fotos / slide</label>
+            <select id="manto-max-fotos">
+              <option value="2" selected>2 fotos</option>
+              <option value="4">4 fotos</option>
+            </select>
+          </div>
+          <div class="f">
+            <label for="manto-lote">Fotos / lote</label>
+            <select id="manto-lote">
+              <option value="10">10</option>
+              <option value="15" selected>15</option>
+              <option value="20">20</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="manto-key-box" class="fia-key-box hidden" style="margin-top:12px">
+          <label for="manto-api-key">Gemini API Key (Manto · independiente de BBVA)</label>
+          <input type="password" id="manto-api-key" placeholder="Pega tu API Key de Manto…" autocomplete="off">
+        </div>
+
+        <label class="manto-dropzone" id="manto-dropzone">
+          <span class="manto-drop-ic"><i class="fa-solid fa-wand-magic-sparkles"></i></span>
+          <strong id="manto-photos-label">Arrastra tus fotos o carpeta completa aquí, o haz clic para seleccionar</strong>
+          <small id="manto-photos-sub">Ordena por fecha automáticamente y descarta duplicadas locales antes de usar IA</small>
+          <input type="file" id="manto-photos-input" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple onchange="onMantoPhotosSelected(event)">
+        </label>
+
+        <div class="manto-actions-bar">
+          <div class="row-btns" style="margin:0">
+            <button type="button" class="btn btn-primary manto-btn-gen" id="btn-manto-run" onclick="runMantoGenerateWithIa()" disabled>
+              <i class="fa-solid fa-wand-magic-sparkles"></i> Generar Reporte (IA)
+            </button>
+            <button type="button" class="btn btn-line hidden" id="btn-manto-stop" onclick="stopMantoProcess()">Detener</button>
+            <button type="button" class="btn btn-aqua" id="btn-manto-regen" onclick="runMantoRegenerateNoIa()" disabled>
+              <i class="fa-solid fa-download"></i> Regenerar PPTX (Sin IA)
+            </button>
+          </div>
+
+          <div class="fia-side-actions">
+            <div class="fia-dir-group">
+              <button type="button" class="btn btn-line fia-dir-btn" id="btn-manto-dir" onclick="pickMantoExportFolder()" title="Elegir carpeta destino para guardar tus reportes de Manto">
+                <i class="fa-solid fa-folder-open"></i> <span id="manto-dir-label">Carpeta destino</span>
+              </button>
+              <button type="button" class="fia-dir-clear hidden" id="btn-manto-dir-clear" onclick="clearMantoExportFolder()" title="Volver a guardar en Descargas" aria-label="Quitar carpeta destino">&times;</button>
+            </div>
+            <button type="button" class="btn btn-line fia-tool-btn" onclick="clearMantoLoadedPhotos()">Limpiar fotos</button>
+            <button type="button" class="btn btn-text-danger" style="padding:5px 8px;font-size:11.5px" onclick="clearMantoCache()">Limpiar caché</button>
+          </div>
+        </div>
+
+        <div id="manto-progress-wrap" class="fia-progress-wrap hidden">
+          <div class="fia-progress-track"><i id="manto-progress-bar" style="width:0%"></i></div>
+          <small id="manto-progress-text"></small>
+        </div>
+
+        <p id="manto-status" class="fia-status" role="status"></p>
+
+        <details class="fia-tools-details" id="manto-log-details">
+          <summary>Registro de actividad</summary>
+          <pre id="manto-log" class="manto-log"></pre>
+        </details>
+      </div>
+
+      <section id="manto-equipos-section" class="manto-equipos-section hidden">
+        <div class="manto-sec-bar">
+          <div>
+            <h3>Equipos detectados (<span id="manto-equipos-cnt">0</span>)</h3>
+            <p>Puedes ajustar nombres u observaciones técnicas y pulsar <b>Regenerar PPTX (Sin IA)</b> sin gastar cuota.</p>
+          </div>
+          <button type="button" class="btn btn-aqua" onclick="runMantoRegenerateNoIa()"><i class="fa-solid fa-download"></i> Descargar PPTX actualizado</button>
+        </div>
+        <div id="manto-equipos-list" class="manto-equipos-list"></div>
       </section>
     </div>
   </div>
@@ -1530,9 +1645,9 @@
 </div>
 <script src="/vendor/purify.min.js" defer></script>
 <script src="/sanitize.js" defer></script>
-<script src="/app.js?v=20261215r" defer></script>
+<script src="/app.js?v=20261215s" defer></script>
 <script src="/cloud.js" defer></script>
-<script src="/permissions-ui.js" defer></script>
+<script src="/permissions-ui.js?v=20261215s" defer></script>
 <script src="/documents.js" defer></script>
 <script src="/drawer-flow.js" defer></script>
 <script src="/search-ui.js" defer></script>
@@ -1542,5 +1657,6 @@
 <script src="/mobile-ui.js?v=20261215f" defer></script>
 <script src="/mini-zip.js?v=20261215f" defer></script>
 <script src="/fotos-ia.js?v=20261215r" defer></script>
+<script src="/manto.js?v=20261215s" defer></script>
 </body>
 </html>

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "check": "node --check 'api/[action].js' && node --check public/app.js && node --check public/cloud.js && node --check public/core.mjs && node --check public/sanitize.js && node --check public/permissions.mjs && node --check public/permissions-ui.js && node --check public/documents.js && node --check public/pdf-import.mjs && node --check public/document-tools.mjs && node --check public/excel-worker.js && node --check public/drawer-flow.js && node --check public/search-ui.js && node --check public/view-prefs.js && node --check public/proyecciones-extra.js && node --check public/calendario.js && node --check public/mobile-ui.js && node --check public/mini-zip.js && node --check public/fotos-ia.js",
+    "check": "node --check 'api/[action].js' && node --check public/app.js && node --check public/cloud.js && node --check public/core.mjs && node --check public/sanitize.js && node --check public/permissions.mjs && node --check public/permissions-ui.js && node --check public/documents.js && node --check public/pdf-import.mjs && node --check public/document-tools.mjs && node --check public/excel-worker.js && node --check public/drawer-flow.js && node --check public/search-ui.js && node --check public/view-prefs.js && node --check public/proyecciones-extra.js && node --check public/calendario.js && node --check public/mobile-ui.js && node --check public/mini-zip.js && node --check public/fotos-ia.js && node --check public/manto.js",
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
