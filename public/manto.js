@@ -1080,9 +1080,21 @@
       return items.map(function (o, oi) {
         return '<div class="manto-obs-row">' +
           '<input type="text" class="manto-obs-tit" data-eq="' + eqIdx + '" data-stage="' + stage + '" data-oi="' + oi + '" value="' + esc(o.titulo || '') + '" placeholder="Título técnico">' +
-          '<input type="text" class="manto-obs-det" data-eq="' + eqIdx + '" data-stage="' + stage + '" data-oi="' + oi + '" value="' + esc(o.detalle || '') + '" placeholder="Descripción breve">' +
+          '<textarea rows="2" class="manto-obs-det" data-eq="' + eqIdx + '" data-stage="' + stage + '" data-oi="' + oi + '" placeholder="Descripción breve">' + esc(o.detalle || '') + '</textarea>' +
         '</div>';
       }).join('');
+    }
+
+    var allUniqueNames = state.photos.filter(function (p) { return !p.omitLocal; }).map(function (p) { return p.name; });
+    function renderAddPhotoSelect(eqIdx, stage, currentNames) {
+      var curSet = {};
+      (currentNames || []).forEach(function (n) { curSet[n] = true; });
+      var avail = allUniqueNames.filter(function (n) { return !curSet[n]; });
+      if (!avail.length) return '';
+      return '<select class="manto-add-photo-sel" data-add-photo-eq="' + eqIdx + '" data-add-photo-stage="' + stage + '">' +
+        '<option value="">+ Agregar foto a ' + (stage === 'despues' ? 'DESPUÉS' : 'ANTES') + '…</option>' +
+        avail.map(function (n) { return '<option value="' + esc(n) + '">' + esc(n) + '</option>'; }).join('') +
+      '</select>';
     }
 
     function renderStageThumbs(eqIdx, stage, names) {
@@ -1107,11 +1119,13 @@
           '<div class="manto-stage-box">' +
             '<h4>ANTES DEL SERVICIO</h4>' +
             renderStageThumbs(idx, 'antes', eq.fotos_antes) +
+            renderAddPhotoSelect(idx, 'antes', eq.fotos_antes) +
             '<div class="manto-obs-group">' + renderObsInputs(idx, 'antes', eq.obs_antes) + '</div>' +
           '</div>' +
           '<div class="manto-stage-box">' +
             '<h4>DESPUÉS DEL SERVICIO</h4>' +
             renderStageThumbs(idx, 'despues', eq.fotos_despues) +
+            renderAddPhotoSelect(idx, 'despues', eq.fotos_despues) +
             '<div class="manto-obs-group">' + renderObsInputs(idx, 'despues', eq.obs_despues) + '</div>' +
           '</div>' +
         '</div>' +
@@ -1148,6 +1162,22 @@
         if (t.classList.contains('manto-obs-tit')) eq[stg][oi].titulo = t.value;
         else eq[stg][oi].detalle = t.value;
         saveEquipos(state.equipos);
+      }
+    });
+
+    root.addEventListener('change', function (e) {
+      var sel = e.target;
+      if (sel && sel.classList && sel.classList.contains('manto-add-photo-sel') && sel.value) {
+        var eqIdx = parseInt(sel.getAttribute('data-add-photo-eq'), 10);
+        var key = sel.getAttribute('data-add-photo-stage') === 'despues' ? 'fotos_despues' : 'fotos_antes';
+        var eq = state.equipos[eqIdx];
+        if (eq) {
+          if (!Array.isArray(eq[key])) eq[key] = [];
+          if (eq[key].indexOf(sel.value) === -1) eq[key].push(sel.value);
+          saveEquipos(state.equipos);
+          renderEquiposEditor();
+          updateButtons();
+        }
       }
     });
 
@@ -1236,6 +1266,19 @@
       });
     }
   }
+
+  window.addMantoEquipoManual = function () {
+    state.equipos.push({
+      equipo: 'Equipo #' + (state.equipos.length + 1),
+      fotos_antes: [],
+      obs_antes: [{ titulo: '', detalle: '' }, { titulo: '', detalle: '' }, { titulo: '', detalle: '' }],
+      fotos_despues: [],
+      obs_despues: [{ titulo: '', detalle: '' }, { titulo: '', detalle: '' }, { titulo: '', detalle: '' }]
+    });
+    saveEquipos(state.equipos);
+    renderEquiposEditor();
+    updateButtons();
+  };
 
   window.initMantoView = async function () {
     wireMantoEvents();
