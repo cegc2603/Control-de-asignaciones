@@ -1,0 +1,633 @@
+/* ============================================================================
+   CALENDARIO EJECUTIVO — Vista mensual + Agenda + Alertas de compromisos
+   Muestra visitas, certificaciones, inicios/fines de obra, límites compromiso y
+   cierres administrativos a partir de las asignaciones existentes.
+   Solo lectura visual: al hacer clic en cualquier evento abre el detalle de la UDA.
+   ============================================================================ */
+(function () {
+  'use strict';
+
+  var EVENT_TYPES = [
+    { key: 'OBRA',   label: 'Inicios y cierres de obra', cls: 'ev-exec',  dot: '#1B6EC2' },
+    { key: 'LIMITE', label: 'Límites y vencimientos',    cls: 'ev-late',  dot: '#D63B3B' },
+    { key: 'VISITA', label: 'Visitas a sucursal',        cls: 'ev-visit', dot: '#13A8AA' },
+    { key: 'CERT',   label: 'Certificaciones y llegada', cls: 'ev-cert',  dot: '#E5951A' },
+    { key: 'COBRO',  label: 'Facturas y pagos',          cls: 'ev-pay',   dot: '#16935E' }
+  ];
+
+  var MONTHS_ES = [
+    'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+    'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+  ];
+
+  var calState = {
+    year: TODAY.getFullYear(),
+    month: TODAY.getMonth(), // 0..11
+    selectedISO: formatDateISO(TODAY),
+    mode: 'grid', // 'grid' | 'agenda'
+    enabledTypes: { OBRA: true, LIMITE: true, VISITA: true, CERT: true, COBRO: true },
+    wired: false
+  };
+
+  function el(id) { return document.getElementById(id); }
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function isoOf(y, m, d) { return y + '-' + pad(m + 1) + '-' + pad(d); }
+  function esc(s) {
+    return typeof escapeText === 'function'
+      ? escapeText(String(s == null ? '' : s))
+      : String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; });
+  }
+
+  function stateOf(u) {
+    var raw = u.region || '';
+    return (typeof DocTools !== 'undefined' && DocTools && DocTools.stateName ? DocTools.stateName(raw) : raw) || raw || 'Sin estado';
+  }
+
+  function isCancelled(u) {
+    return ['Cancelado', 'Cancelada', 'Desestimado', 'Desestimada'].indexOf(u.estatus) > -1;
+  }
+
+  function isCompleted(u) {
+    return ['Completado', 'Completada', 'Por cobrar', 'Pagada'].indexOf(u.estatus) > -1;
+  }
+
+  function canSeeUda(u) {
+    if (typeof Access !== 'undefined' && Access && typeof currentAccount !== 'undefined' && currentAccount) {
+      return Access.canViewUda(currentAccount, u);
+    }
+    return true;
+  }
+
+  /* Extrae todos los hitos con fecha de cada asignación visible */
+  function collectAllEvents(filterRegion, filterEncargado) {
+    var events = [];
+    var todayISO = formatDateISO(TODAY);
+    var globalCert = parseInt((el('globalSlaCert') || {}).value, 10) || 7;
+    var globalExec = parseInt((el('globalSlaExec') || {}).value, 10) || 15;
+
+    udas.forEach(function (u, idx) {
+      if (!canSeeUda(u)) return;
+      if (isCancelled(u)) return;
+
+      var regionName = stateOf(u);
+      if (filterRegion && filterRegion !== 'ALL' && regionName !== filterRegion) return;
+      var enc = (u.encargado || '').trim();
+      if (filterEncargado && filterEncargado !== 'ALL' && enc !== filterEncargado) return;
+
+      var done = isCompleted(u);
+
+      function pushEv(dateStr, typeKey, badge, title, detail, urgent, activeSpanEnd) {
+        if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return;
+        if (!calState.enabledTypes[typeKey]) return;
+        events.push({
+          date: dateStr,
+          endDate: activeSpanEnd || '',
+          type: typeKey,
+          badge: badge,
+          title: title,
+          detail: detail || u.desc || '',
+          uda: u.uda,
+          udaIdx: idx,
+          sucursal: u.sucursal || u.uda,
+          cr: u.cr || '',
+          region: regionName,
+          estatus: u.estatus,
+          encargado: enc,
+          urgent: !!urgent
+        });
+      }
+
+      // 1. Certificaciones y llegada
+      if (u.fAsig) {
+        pushEv(u.fAsig, 'CERT', 'Llegada', 'Llegó UDA · ' + u.sucursal, u.desc, false);
+      }
+      if (u.fCertProg) {
+        var certDone = !!u.fVisitaCert || !!u.fCert;
+        pushEv(
+          u.fCertProg,
+          'VISITA',
+          certDone ? 'Cert. lista' : 'Visita cert.',
+          'Visita certificación · ' + u.sucursal,
+          certDone ? 'Visita de certificación ya atendida' : 'Programada para levantamiento / certificación',
+          !certDone && u.fCertProg < todayISO
+        );
+      }
+      if (u.fVisitaCert && u.fVisitaCert !== u.fCertProg) {
+        pushEv(u.fVisitaCert, 'VISITA', 'Visita cert.', 'Certificación en sitio · ' + u.sucursal, u.desc, false);
+      }
+      if (u.fCert) {
+        pushEv(u.fCert, 'CERT', 'Cert. enviada', 'Certificación enviada · ' + u.sucursal, u.desc, false);
+      } else if (u.fAsig && !done) {
+        var slaCert = u.slaCert === 0 ? 0 : (u.slaCert || globalCert);
+        if (slaCert > 0) {
+          var dAsig = parseDate(u.fAsig);
+          if (dAsig) {
+            var limCertISO = formatDateISO(addDays(dAsig, slaCert));
+            var certLate = limCertISO < todayISO;
+            pushEv(
+              limCertISO,
+              'LIMITE',
+              certLate ? 'Cert. vencida' : 'Vence cert.',
+              (certLate ? 'Certificación vencida · ' : 'Límite certificación · ') + u.sucursal,
+              'Plazo de ' + slaCert + ' días desde llegada del correo',
+              certLate || limCertISO === todayISO
+            );
+          }
+        }
+      }
+
+      if (u.alcancesPend && u.fCot) {
+        pushEv(u.fCot, 'CERT', 'Cotización', 'Cotización enviada · ' + u.sucursal, u.desc, false);
+      }
+
+      // 2. Visitas previas o administrativas registradas en el arreglo u.visitas
+      if (Array.isArray(u.visitas)) {
+        u.visitas.forEach(function (v) {
+          if (v && v.f) {
+            pushEv(v.f, 'VISITA', 'Visita', 'Visita · ' + u.sucursal, v.n ? ('Nota: ' + v.n) : u.desc, false);
+          }
+        });
+      }
+
+      // 3. Inicio y término de obra
+      if (u.fIni) {
+        var spanEnd = u.fFin || u.fLim || '';
+        pushEv(u.fIni, 'OBRA', 'Inicio obra', 'Inicio de obra · ' + u.sucursal, u.desc, false, spanEnd);
+      }
+      if (u.fFin) {
+        pushEv(u.fFin, 'OBRA', 'Fin obra', 'Obra terminada · ' + u.sucursal, u.desc, false);
+        // Si aún faltan documentos de cierre y tiene plazo de cierre
+        var closeComplete = !!(u.ppt && u.actaEnt && u.caratula);
+        var slaClose = u.slaClose === 0 ? 0 : (u.slaClose || 7);
+        if (!closeComplete && !done && slaClose > 0) {
+          var dFin = parseDate(u.fFin);
+          if (dFin) {
+            var limCloseISO = formatDateISO(addDays(dFin, slaClose));
+            var closeLate = limCloseISO < todayISO;
+            pushEv(
+              limCloseISO,
+              'LIMITE',
+              closeLate ? 'Cierre vencido' : 'Límite cierre',
+              'Entrega expediente cierre · ' + u.sucursal,
+              '7 días naturales tras fin de obra (PPT, Carátula, Actas)',
+              closeLate || limCloseISO === todayISO
+            );
+          }
+        }
+      }
+
+      // 4. Límite compromiso de obra
+      var limObraISO = u.fLim || '';
+      if (!limObraISO && u.fIni && !u.fFin) {
+        var slaExec = u.slaExec === 0 ? 0 : (u.slaExec || globalExec);
+        var dIni = parseDate(u.fIni);
+        if (dIni && slaExec > 0) limObraISO = formatDateISO(addDays(dIni, slaExec));
+      }
+      if (limObraISO && !u.fFin) {
+        var obraLate = !done && limObraISO < todayISO;
+        pushEv(
+          limObraISO,
+          'LIMITE',
+          obraLate ? 'Obra vencida' : 'Compromiso',
+          (obraLate ? 'Compromiso vencido · ' : 'Límite compromiso · ') + u.sucursal,
+          u.desc,
+          obraLate || limObraISO === todayISO
+        );
+      }
+
+      // 5. Facturación y pago
+      if (u.fFact) {
+        pushEv(u.fFact, 'COBRO', 'Factura', 'Factura cargada · ' + u.sucursal, u.desc, false);
+      }
+      if (u.fPago) {
+        pushEv(u.fPago, 'COBRO', 'Pagada', 'Pago recibido · ' + u.sucursal, u.desc, false);
+      }
+    });
+
+    // Ordenar eventos por fecha y prioridad visual (urgentes/límites primero)
+    var priority = { LIMITE: 1, OBRA: 2, VISITA: 3, CERT: 4, COBRO: 5 };
+    events.sort(function (a, b) {
+      if (a.date !== b.date) return a.date.localeCompare(b.date);
+      if (a.urgent !== b.urgent) return a.urgent ? -1 : 1;
+      return (priority[a.type] || 9) - (priority[b.type] || 9);
+    });
+
+    return events;
+  }
+
+  /* Cuenta obras activas en ejecución durante cualquier día del mes */
+  function countActiveWorksInMonth(monthPrefix, filterRegion, filterEncargado) {
+    var count = 0;
+    var mStart = monthPrefix + '-01';
+    var mEnd = monthPrefix + '-31';
+    udas.forEach(function (u) {
+      if (!canSeeUda(u) || isCancelled(u)) return;
+      if (filterRegion && filterRegion !== 'ALL' && stateOf(u) !== filterRegion) return;
+      if (filterEncargado && filterEncargado !== 'ALL' && (u.encargado || '').trim() !== filterEncargado) return;
+      if (u.estatus === 'En obra' || u.estatus === 'En cierre') {
+        count++;
+        return;
+      }
+      if (u.fIni) {
+        var end = u.fFin || u.fLim || u.fIni;
+        if (u.fIni <= mEnd && end >= mStart) count++;
+      }
+    });
+    return count;
+  }
+
+  function syncCalendarDropdowns() {
+    var regSel = el('cal-filter-region');
+    var encSel = el('cal-filter-encargado');
+    if (regSel) {
+      var prevR = regSel.value || 'ALL';
+      var states = Array.from(new Set(udas.filter(function (u) { return canSeeUda(u) && !isCancelled(u); }).map(stateOf))).filter(Boolean).sort(function (a, b) { return a.localeCompare(b, 'es'); });
+      regSel.replaceChildren();
+      regSel.add(new Option('Todos los estados', 'ALL'));
+      states.forEach(function (s) { regSel.add(new Option(s, s)); });
+      regSel.value = states.indexOf(prevR) > -1 ? prevR : 'ALL';
+    }
+    if (encSel) {
+      var prevE = encSel.value || 'ALL';
+      var encs = Array.from(new Set(udas.filter(function (u) { return canSeeUda(u) && !isCancelled(u); }).map(function (u) { return (u.encargado || '').trim(); }))).filter(Boolean).sort(function (a, b) { return a.localeCompare(b, 'es'); });
+      encSel.replaceChildren();
+      encSel.add(new Option('Todos los encargados', 'ALL'));
+      encs.forEach(function (e) { encSel.add(new Option(e, e)); });
+      encSel.value = encs.indexOf(prevE) > -1 ? prevE : 'ALL';
+    }
+  }
+
+  function formatLongDateES(isoStr) {
+    var d = parseDate(isoStr);
+    if (!d) return isoStr;
+    var s = d.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+
+  function typeClass(typeKey, urgent) {
+    if (urgent) return 'ev-urgent';
+    var found = EVENT_TYPES.find(function (t) { return t.key === typeKey; });
+    return found ? found.cls : 'ev-cert';
+  }
+
+  function renderTypeChips(monthEvents) {
+    var host = el('cal-type-chips');
+    if (!host) return;
+    host.innerHTML = EVENT_TYPES.map(function (t) {
+      var on = !!calState.enabledTypes[t.key];
+      var cnt = monthEvents.filter(function (e) { return e.type === t.key; }).length;
+      return '<button type="button" class="cal-chip' + (on ? ' on' : '') + '" data-cal-type="' + t.key + '" aria-pressed="' + on + '">' +
+        '<i style="background:' + t.dot + '"></i>' + esc(t.label) +
+        (on ? (' <b>' + cnt + '</b>') : '') +
+      '</button>';
+    }).join('');
+  }
+
+  function renderCalendarKpis(monthEvents, activeWorks, overdueAll) {
+    var host = el('cal-kpis');
+    if (!host) return;
+    var visits = monthEvents.filter(function (e) { return e.type === 'VISITA'; }).length;
+    var limits = monthEvents.filter(function (e) { return e.type === 'LIMITE'; }).length;
+    host.innerHTML =
+      '<span>En obra / activas:<b style="color:var(--blue)">' + activeWorks + '</b></span>' +
+      '<span>Visitas del mes:<b style="color:#0D8A8C">' + visits + '</b></span>' +
+      '<span>Compromisos del mes:<b>' + limits + '</b></span>' +
+      '<span>Alertas vencidas:<b style="color:' + (overdueAll > 0 ? 'var(--red)' : 'var(--green)') + '">' + overdueAll + '</b></span>';
+  }
+
+  function renderMonthGrid(byDate) {
+    var grid = el('cal-days-grid');
+    if (!grid) return;
+
+    var y = calState.year, m = calState.month;
+    var firstDay = new Date(y, m, 1);
+    var daysInMonth = new Date(y, m + 1, 0).getDate();
+    // Lunes = 0 ... Domingo = 6
+    var startOffset = (firstDay.getDay() + 6) % 7;
+    var prevMonthDays = new Date(y, m, 0).getDate();
+    var totalCells = Math.ceil((startOffset + daysInMonth) / 7) * 7;
+    var todayISO = formatDateISO(TODAY);
+
+    // Calcular también qué obras están "En obra" durante cada día para mostrar cintilla sutil de ocupación
+    var activeSpans = udas.filter(function (u) {
+      return canSeeUda(u) && !isCancelled(u) && u.fIni && (u.fFin || u.fLim || u.estatus === 'En obra');
+    }).map(function (u) {
+      return {
+        start: u.fIni,
+        end: u.fFin || u.fLim || todayISO,
+        sucursal: u.sucursal
+      };
+    });
+
+    var cellsHtml = '';
+    for (var i = 0; i < totalCells; i++) {
+      var cellDateObj;
+      var isOutside = false;
+      if (i < startOffset) {
+        var pd = prevMonthDays - startOffset + i + 1;
+        cellDateObj = new Date(y, m - 1, pd);
+        isOutside = true;
+      } else if (i >= startOffset + daysInMonth) {
+        var nd = i - (startOffset + daysInMonth) + 1;
+        cellDateObj = new Date(y, m + 1, nd);
+        isOutside = true;
+      } else {
+        cellDateObj = new Date(y, m, i - startOffset + 1);
+      }
+
+      var iso = isoOf(cellDateObj.getFullYear(), cellDateObj.getMonth(), cellDateObj.getDate());
+      var dow = cellDateObj.getDay();
+      var isWeekend = dow === 0 || dow === 6;
+      var isToday = iso === todayISO;
+      var isSelected = iso === calState.selectedISO;
+      var dayEvents = byDate.get(iso) || [];
+
+      var runningCount = 0;
+      for (var s = 0; s < activeSpans.length; s++) {
+        if (iso >= activeSpans[s].start && iso <= activeSpans[s].end) runningCount++;
+      }
+
+      var shown = dayEvents.slice(0, 3);
+      var extra = dayEvents.length - shown.length;
+
+      var cls = 'cal-day' +
+        (isOutside ? ' outside' : '') +
+        (isWeekend ? ' wknd' : '') +
+        (isToday ? ' is-today' : '') +
+        (isSelected ? ' is-selected' : '');
+
+      var dotColors = dayEvents.slice(0, 4).map(function (ev) {
+        if (ev.urgent) return '#D63B3B';
+        var tObj = EVENT_TYPES.find(function (t) { return t.key === ev.type; });
+        return tObj ? tObj.dot : '#1B6EC2';
+      });
+      if (!dotColors.length && runningCount > 0) dotColors.push('#93C2F2');
+      var dotsHtml = dotColors.length
+        ? ('<div class="cal-day-dots" aria-hidden="true">' + dotColors.map(function (c) { return '<i style="background:' + c + '"></i>'; }).join('') + '</div>')
+        : '<div class="cal-day-dots" aria-hidden="true"></div>';
+
+      cellsHtml += '<div class="' + cls + '" data-cal-date="' + iso + '" role="button" tabindex="0" aria-label="' + esc(formatLongDateES(iso)) + ', ' + dayEvents.length + ' eventos">' +
+        '<div class="cal-day-top">' +
+          '<span class="cal-day-num">' + cellDateObj.getDate() + '</span>' +
+          (runningCount > 0 ? ('<span class="cal-running-tag" title="' + runningCount + ' obra(s) en ejecución este día">' + runningCount + ' en obra</span>') : '') +
+        '</div>' +
+        dotsHtml +
+        '<div class="cal-day-events">' +
+          shown.map(function (ev) {
+            return '<div class="cal-ev-pill ' + typeClass(ev.type, ev.urgent) + '" data-cal-uda="' + esc(ev.uda) + '" title="' + esc(ev.badge + ' · ' + ev.sucursal + ' — ' + ev.detail) + '">' +
+              '<b>' + esc(ev.badge) + '</b> <span>' + esc(ev.sucursal) + '</span>' +
+            '</div>';
+          }).join('') +
+          (extra > 0 ? ('<div class="cal-ev-more">+' + extra + ' más…</div>') : '') +
+        '</div>' +
+      '</div>';
+    }
+
+    grid.innerHTML = cellsHtml;
+  }
+
+  function renderAgendaMode(monthEvents) {
+    var host = el('cal-agenda-list');
+    if (!host) return;
+    if (!monthEvents.length) {
+      host.innerHTML = '<div class="proy-empty">No hay eventos registrados en ' + esc(MONTHS_ES[calState.month] + ' ' + calState.year) + ' con los filtros actuales.</div>';
+      return;
+    }
+
+    var grouped = new Map();
+    monthEvents.forEach(function (ev) {
+      if (!grouped.has(ev.date)) grouped.set(ev.date, []);
+      grouped.get(ev.date).push(ev);
+    });
+
+    var todayISO = formatDateISO(TODAY);
+    var html = '';
+    grouped.forEach(function (list, iso) {
+      var isToday = iso === todayISO;
+      html += '<div class="cal-ag-group' + (isToday ? ' today' : '') + '">' +
+        '<div class="cal-ag-date">' +
+          '<strong>' + esc(formatLongDateES(iso)) + '</strong>' +
+          (isToday ? '<span class="pill pill-blue">Hoy</span>' : '') +
+        '</div>' +
+        '<div class="cal-ag-items">' +
+          list.map(function (ev) {
+            return '<article class="cal-detail-item ' + typeClass(ev.type, ev.urgent) + '" data-cal-uda="' + esc(ev.uda) + '" role="button" tabindex="0">' +
+              '<div class="cal-di-top">' +
+                '<span class="cal-di-badge">' + esc(ev.badge) + '</span>' +
+                '<span class="cal-di-meta">CR ' + esc(ev.cr) + ' · ' + esc(ev.region) + (ev.encargado ? (' · ' + esc(ev.encargado)) : '') + '</span>' +
+              '</div>' +
+              '<div class="cal-di-title">' + esc(ev.sucursal) + '</div>' +
+              '<div class="cal-di-desc">' + esc(ev.detail) + '</div>' +
+            '</article>';
+          }).join('') +
+        '</div>' +
+      '</div>';
+    });
+
+    host.innerHTML = html;
+  }
+
+  function renderDaySidebar(byDate, allEvents) {
+    var selISO = calState.selectedISO;
+    var lbl = el('cal-selected-date-label');
+    var cnt = el('cal-selected-count');
+    var listHost = el('cal-day-detail-list');
+    var upHost = el('cal-upcoming-list');
+
+    if (lbl) lbl.textContent = formatLongDateES(selISO);
+    var dayList = byDate.get(selISO) || [];
+
+    // También listar obras que están en plena ejecución ese día aunque su inicio/fin sea otro día
+    var runningToday = udas.filter(function (u) {
+      if (!canSeeUda(u) || isCancelled(u) || !u.fIni) return false;
+      var end = u.fFin || u.fLim || formatDateISO(TODAY);
+      return selISO >= u.fIni && selISO <= end && !dayList.some(function (e) { return e.uda === u.uda; });
+    });
+
+    var totalItems = dayList.length + runningToday.length;
+    if (cnt) cnt.textContent = totalItems + (totalItems === 1 ? ' actividad' : ' actividades');
+
+    if (listHost) {
+      if (!totalItems) {
+        listHost.innerHTML = '<div class="cal-side-empty">Sin actividades en esta fecha.</div>';
+      } else {
+        var html = dayList.map(function (ev) {
+          return '<article class="cal-detail-item ' + typeClass(ev.type, ev.urgent) + '" data-cal-uda="' + esc(ev.uda) + '" role="button" tabindex="0">' +
+            '<div class="cal-di-top">' +
+              '<span class="cal-di-badge">' + esc(ev.badge) + '</span>' +
+              '<span class="cal-di-meta">CR ' + esc(ev.cr) + ' · ' + esc(ev.region) + '</span>' +
+            '</div>' +
+            '<div class="cal-di-title">' + esc(ev.sucursal) + '</div>' +
+            '<div class="cal-di-desc">' + esc(ev.detail) + '</div>' +
+          '</article>';
+        }).join('');
+
+        if (runningToday.length) {
+          html += runningToday.map(function (u) {
+            return '<article class="cal-detail-item ev-exec" data-cal-uda="' + esc(u.uda) + '" role="button" tabindex="0">' +
+              '<div class="cal-di-top">' +
+                '<span class="cal-di-badge">Obra en curso</span>' +
+                '<span class="cal-di-meta">CR ' + esc(u.cr) + ' · ' + esc(stateOf(u)) + '</span>' +
+              '</div>' +
+              '<div class="cal-di-title">' + esc(u.sucursal) + '</div>' +
+              '<div class="cal-di-desc">' + esc(u.desc) + '</div>' +
+            '</article>';
+          }).join('');
+        }
+        listHost.innerHTML = html;
+      }
+    }
+
+    // Próximos 14 días + alertas vencidas (visión ejecutiva para el jefe)
+    if (upHost) {
+      var todayISO = formatDateISO(TODAY);
+      var in14ISO = formatDateISO(addDays(TODAY, 14));
+      var alerts = allEvents.filter(function (ev) {
+        if (ev.urgent) return true;
+        return ev.date >= todayISO && ev.date <= in14ISO && (ev.type === 'LIMITE' || ev.type === 'VISITA' || ev.type === 'OBRA');
+      }).slice(0, 12);
+
+      if (!alerts.length) {
+        upHost.innerHTML = '<div class="cal-side-empty">Todo al día: sin vencimientos ni compromisos críticos en los próximos 14 días.</div>';
+      } else {
+        upHost.innerHTML = alerts.map(function (ev) {
+          return '<div class="cal-up-row' + (ev.urgent ? ' is-urgent' : '') + '" data-cal-uda="' + esc(ev.uda) + '" role="button" tabindex="0">' +
+            '<div class="cal-up-date">' + esc(formatShort(ev.date)) + '</div>' +
+            '<div class="cal-up-info">' +
+              '<strong>' + esc(ev.sucursal) + '</strong>' +
+              '<span>' + esc(ev.badge) + ' · ' + esc(ev.region) + '</span>' +
+            '</div>' +
+          '</div>';
+        }).join('');
+      }
+    }
+  }
+
+  function wireCalendarEvents() {
+    if (calState.wired) return;
+    var root = el('view-calendario');
+    if (!root) return;
+    calState.wired = true;
+
+    root.addEventListener('click', function (e) {
+      var chip = e.target.closest('[data-cal-type]');
+      if (chip) {
+        var tk = chip.getAttribute('data-cal-type');
+        calState.enabledTypes[tk] = !calState.enabledTypes[tk];
+        // Si apagó todos, reactivar todos
+        var anyOn = Object.keys(calState.enabledTypes).some(function (k) { return calState.enabledTypes[k]; });
+        if (!anyOn) EVENT_TYPES.forEach(function (t) { calState.enabledTypes[t.key] = true; });
+        renderCalendarioView();
+        return;
+      }
+
+      var udaTrigger = e.target.closest('[data-cal-uda]');
+      if (udaTrigger) {
+        e.stopPropagation();
+        var code = udaTrigger.getAttribute('data-cal-uda');
+        if (code && typeof openDrawerByUda === 'function') openDrawerByUda(code);
+        return;
+      }
+
+      var dayCell = e.target.closest('[data-cal-date]');
+      if (dayCell) {
+        var iso = dayCell.getAttribute('data-cal-date');
+        calState.selectedISO = iso;
+        var dObj = parseDate(iso);
+        if (dObj && (dObj.getFullYear() !== calState.year || dObj.getMonth() !== calState.month)) {
+          calState.year = dObj.getFullYear();
+          calState.month = dObj.getMonth();
+        }
+        renderCalendarioView();
+      }
+    });
+
+    root.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var udaTrigger = e.target.closest('[data-cal-uda]');
+      if (udaTrigger) {
+        e.preventDefault();
+        udaTrigger.click();
+        return;
+      }
+      var dayCell = e.target.closest('[data-cal-date]');
+      if (dayCell) {
+        e.preventDefault();
+        dayCell.click();
+      }
+    });
+  }
+
+  window.updateCalendarCounter = function () {
+    var cntEl = el('cnt-cal');
+    if (!cntEl) return;
+    var todayISO = formatDateISO(TODAY);
+    var in7ISO = formatDateISO(addDays(TODAY, 7));
+    var all = collectAllEvents('ALL', 'ALL');
+    var upcomingOrLate = all.filter(function (ev) {
+      return ev.urgent || (ev.date >= todayISO && ev.date <= in7ISO);
+    }).length;
+    cntEl.textContent = upcomingOrLate;
+  };
+
+  window.calShiftMonth = function (delta) {
+    var d = new Date(calState.year, calState.month + delta, 1);
+    calState.year = d.getFullYear();
+    calState.month = d.getMonth();
+    var todayISO = formatDateISO(TODAY);
+    var prefix = calState.year + '-' + pad(calState.month + 1);
+    calState.selectedISO = todayISO.startsWith(prefix) ? todayISO : (prefix + '-01');
+    renderCalendarioView();
+  };
+
+  window.calGoToday = function () {
+    calState.year = TODAY.getFullYear();
+    calState.month = TODAY.getMonth();
+    calState.selectedISO = formatDateISO(TODAY);
+    renderCalendarioView();
+  };
+
+  window.calSetViewMode = function (mode) {
+    calState.mode = mode === 'agenda' ? 'agenda' : 'grid';
+    var bGrid = el('cal-mode-grid'), bAg = el('cal-mode-agenda');
+    var wGrid = el('cal-grid-wrap'), wAg = el('cal-agenda-wrap');
+    if (bGrid) bGrid.classList.toggle('on', calState.mode === 'grid');
+    if (bAg) bAg.classList.toggle('on', calState.mode === 'agenda');
+    if (wGrid) wGrid.classList.toggle('hidden', calState.mode !== 'grid');
+    if (wAg) wAg.classList.toggle('hidden', calState.mode !== 'agenda');
+    renderCalendarioView();
+  };
+
+  window.renderCalendarioView = function () {
+    if (!el('view-calendario')) return;
+    wireCalendarEvents();
+    syncCalendarDropdowns();
+    updateCalendarCounter();
+
+    var titleEl = el('cal-month-title');
+    if (titleEl) titleEl.textContent = MONTHS_ES[calState.month] + ' ' + calState.year;
+
+    var regVal = (el('cal-filter-region') || {}).value || 'ALL';
+    var encVal = (el('cal-filter-encargado') || {}).value || 'ALL';
+
+    var allEvents = collectAllEvents(regVal, encVal);
+    var byDate = new Map();
+    allEvents.forEach(function (ev) {
+      if (!byDate.has(ev.date)) byDate.set(ev.date, []);
+      byDate.get(ev.date).push(ev);
+    });
+
+    var monthPrefix = calState.year + '-' + pad(calState.month + 1);
+    var monthEvents = allEvents.filter(function (ev) { return ev.date.startsWith(monthPrefix); });
+    var activeWorks = countActiveWorksInMonth(monthPrefix, regVal, encVal);
+    var overdueAll = allEvents.filter(function (ev) { return ev.urgent && ev.date < formatDateISO(TODAY); }).length;
+
+    renderTypeChips(monthEvents);
+    renderCalendarKpis(monthEvents, activeWorks, overdueAll);
+
+    if (calState.mode === 'grid') renderMonthGrid(byDate);
+    else renderAgendaMode(monthEvents);
+
+    renderDaySidebar(byDate, allEvents);
+  };
+})();
