@@ -51,6 +51,7 @@ export function validateRecord(kind,r){
   if(!money(r.costo)||!money(r.venta))return 'Costo o venta inválidos; usa importes positivos con hasta dos decimales.';
   for(const k of ['prov','encargado','tipo','fichero','folio','comentarios','cobro','direccion','os'])if(k in r&&!text(r[k]))return `El campo ${k} debe ser texto.`;
   for(const k of ['fAsig','fCertProg','fVisitaCert','fCert','fCot','fIni','fLim','fFin','fFact','fPago'])if(k in r&&!validDate(r[k]))return `Fecha inválida en ${k}.`;
+  for(const k of ['hCertProg','hIni'])if(k in r&&r[k]!==''&&(typeof r[k]!=='string'||!/^\d{2}:\d{2}$/.test(r[k])))return `Hora inválida en ${k}.`;
   // Zero explicitly means no deadline; absent values still use normal defaults.
   for(const k of ['slaCert','slaExec','slaClose','slaPay'])if(k in r&&(!Number.isInteger(r[k])||r[k]<0||r[k]>730))return `Plazo inválido en ${k}.`;
   for(const k of ['alcancesPend','accesos','cert','caratula','actaIni','actaEnt','ppt','vobo','montoAprobado'])if(k in r&&typeof r[k]!=='boolean')return `El campo ${k} debe ser sí o no.`;

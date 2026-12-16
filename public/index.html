@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" href="/brand/its-maid-logo.png">
 <link rel="apple-touch-icon" href="/brand/its-maid-logo.png">
 <link rel="manifest" href="/manifest.json">
-<meta name="theme-color" content="#071D3D">
+<meta name="theme-color" content="#0B1220">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Asignaciones">
@@ -32,7 +32,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/app.css?v=20261216b">
+<link rel="stylesheet" href="/app.css?v=20261216d">
+<link rel="stylesheet" href="/enterprise.css?v=20261216d">
 <meta name="robots" content="noindex,nofollow">
 </head>
 <body>
@@ -41,17 +42,23 @@
 <div id="session-loading" class="session-loading" role="status" aria-live="polite"><strong>Control de asignaciones</strong><p id="session-loading-message">Comprobando tu sesión…</p><button id="session-retry" class="btn btn-line hidden" type="button" onclick="location.reload()">Reintentar</button></div>
 <div id="login" class="login hidden">
   <div class="login-art">
-    <div>
-      <div class="tag">BBVA · Contrato 3026000133</div>
-      <h1>Control de asignaciones</h1>
-      <p>Cada asignación, sus plazos y sus documentos en un solo cronograma.</p>
+    <div class="login-brand-top">
+      <div class="tag">ITS MAID · BBVA Contrato 3026000133</div>
+      <h1>Control Operativo</h1>
+      <p>Plataforma empresarial de seguimiento de obra, cronograma maestro, cobranza y reportes técnicos.</p>
     </div>
-    <div class="art-bars" aria-hidden="true">
-      <i style="top:0;left:0;width:20%;background:var(--amber)"></i>
-      <i style="top:28px;left:14%;width:30%;background:var(--wait)"></i>
-      <i style="top:56px;left:40%;width:22%;background:var(--exec)"></i>
-      <i style="top:84px;left:58%;width:14%;background:var(--teal)"></i>
-      <i style="top:112px;left:68%;width:32%;background:repeating-linear-gradient(135deg,#7FC9A6 0 5px,#B8E2CD 5px 10px)"></i>
+    <div class="login-preview-card" aria-hidden="true">
+      <div class="lpc-head">
+        <span class="lpc-dots"><i></i><i></i><i></i></span>
+        <span class="lpc-title">Cronograma Maestro · Vista Ejecutiva</span>
+      </div>
+      <div class="art-bars">
+        <i style="top:8px;left:0;width:24%;background:#C98A2C"></i>
+        <i style="top:34px;left:18%;width:32%;background:#64748B"></i>
+        <i style="top:60px;left:42%;width:28%;background:#2563EB"></i>
+        <i style="top:86px;left:62%;width:16%;background:#0F766E"></i>
+        <i style="top:112px;left:72%;width:26%;background:repeating-linear-gradient(135deg,#15803D 0 5px,#22C55E 5px 10px);opacity:.78"></i>
+      </div>
     </div>
   </div>
   <form class="login-form" onsubmit="return doLogin(event)" autocomplete="on">
@@ -73,32 +80,124 @@
   </form>
 </div>
 
-<!-- ============ APP ============ -->
+<!-- ============ APP (NAVEGACIÓN HÍBRIDA ENTERPRISE) ============ -->
 <div id="app" class="app hidden">
 
-  <header class="top">
-    <div class="brand">
-      <div class="mark"><i class="fa-solid fa-bars-staggered"></i></div>
-      <h1>Control de asignaciones</h1>
-      <span class="contract">BBVA · 3026000133</span>
+  <aside class="ent-sidebar" id="ent-sidebar" aria-label="Menú lateral de módulos">
+    <div class="ent-sb-head">
+      <div class="ent-sb-brand" onclick="switchMainView('gantt')" role="button" tabindex="0" title="Ir al Cronograma Maestro">
+        <div class="mark"><i class="fa-solid fa-bars-staggered"></i></div>
+        <div class="ent-sb-brand-txt">
+          <strong>ITS MAID</strong>
+          <span>BBVA · 3026000133</span>
+        </div>
+      </div>
+      <button type="button" class="ent-sb-toggle" id="ent-sb-toggle" onclick="toggleEnterpriseSidebar()" title="Contraer o expandir menú lateral (Ctrl+B)" aria-label="Contraer o expandir menú lateral">
+        <i class="fa-solid fa-sidebar-toggle"></i>
+      </button>
+    </div>
 
+    <nav class="main-nav" aria-label="Navegación principal">
+      <div class="ent-nav-section" aria-hidden="true">Operación</div>
+      <button class="nav-tab active" onclick="switchMainView('gantt')" id="nav-gantt" title="Cronograma Gantt">
+        <i class="fa-solid fa-bars-staggered"></i>
+        <span class="nav-lbl-full">Cronograma Gantt</span>
+        <span class="nav-lbl-mob">Gantt</span>
+        <span class="cnt" id="cnt-gantt">0</span>
+      </button>
+      <button class="nav-tab" onclick="switchMainView('calendario')" id="nav-calendario" title="Calendario Ejecutivo">
+        <i class="fa-solid fa-calendar-days"></i>
+        <span class="nav-lbl-full">Calendario</span>
+        <span class="nav-lbl-mob">Calendario</span>
+        <span class="cnt" id="cnt-cal">0</span>
+      </button>
+      <button class="nav-tab" onclick="switchMainView('completadas')" id="nav-completadas" title="Completadas y Cobranza">
+        <i class="fa-solid fa-check-circle"></i>
+        <span class="nav-lbl-full">Completadas &amp; Cobro</span>
+        <span class="nav-lbl-mob">Cobro</span>
+        <span class="cnt" id="cnt-comp">0</span>
+      </button>
+      <button class="nav-tab" onclick="switchMainView('canceladas')" id="nav-canceladas" title="Canceladas y Desestimadas">
+        <i class="fa-solid fa-ban"></i>
+        <span class="nav-lbl-full">Canceladas</span>
+        <span class="nav-lbl-mob">Cancel.</span>
+        <span class="cnt" id="cnt-canc">0</span>
+      </button>
+
+      <div class="ent-nav-section" aria-hidden="true">Finanzas</div>
+      <button class="nav-tab" onclick="switchMainView('gastos')" id="nav-gastos" title="Control de Gastos">
+        <i class="fa-solid fa-receipt"></i>
+        <span class="nav-lbl-full">Gastos</span>
+        <span class="nav-lbl-mob">Gastos</span>
+        <span class="cnt" id="cnt-gastos">0</span>
+      </button>
+      <button class="nav-tab" onclick="switchMainView('proyecciones')" id="nav-proyecciones" title="Proyecciones y Simulador">
+        <i class="fa-solid fa-chart-line"></i>
+        <span class="nav-lbl-full">Proyecciones</span>
+        <span class="nav-lbl-mob">Proyecc.</span>
+      </button>
+
+      <div class="ent-nav-section ent-nav-sep" aria-hidden="true">Servicios</div>
+      <button class="nav-tab" onclick="switchMainView('manto')" id="nav-manto" title="Manto · Reportes Preventivos">
+        <i class="fa-solid fa-wrench"></i>
+        <span class="nav-lbl-full">Manto</span>
+        <span class="nav-lbl-mob">Manto</span>
+      </button>
+    </nav>
+
+    <div class="ent-sb-foot">
+      <button type="button" class="ent-sb-util" onclick="openSettings()" title="Ajustes, plazos y usuarios">
+        <i class="fa-solid fa-sliders"></i>
+        <span class="ent-sb-util-txt">Ajustes del sistema</span>
+      </button>
+      <div class="ent-sb-user">
+        <span class="ent-avatar" id="ent-user-avatar">U</span>
+        <div class="ent-user-meta">
+          <strong id="ent-user-name">Sesión activa</strong>
+          <small id="ent-user-role">Operación</small>
+        </div>
+        <button type="button" class="ent-sb-icon" onclick="openChangePassModal(getCurrentUser())" title="Cambiar mi contraseña" aria-label="Cambiar mi contraseña">
+          <i class="fa-solid fa-key"></i>
+        </button>
+        <button type="button" class="ent-sb-icon" onclick="logout()" title="Cerrar sesión" aria-label="Cerrar sesión">
+          <i class="fa-solid fa-arrow-right-from-bracket"></i>
+        </button>
+      </div>
     </div>
-    <div class="top-tools"><span id="permission-badge" class="pill pill-blue hidden"></span><span id="sync-status" role="status" aria-live="polite">Conectando…</span><button id="conflict-review" class="btn btn-line hidden" onclick="reviewConflict()">Revisar conflicto</button><button id="retry-save" class="btn btn-line hidden" onclick="saveData()">Reintentar guardado</button>
-      <button class="btn btn-aqua" onclick="openNewUdaModal()"><i class="fa-solid fa-plus"></i> Nueva UDA</button>
-      <button class="icon-btn" onclick="openChangePassModal(getCurrentUser())" title="Cambiar mi contraseña" aria-label="Cambiar mi contraseña"><i class="fa-solid fa-key"></i></button>
-      <button class="icon-btn" onclick="openSettings()" title="Plazos, nube y respaldo" aria-label="Ajustes"><i class="fa-solid fa-sliders"></i></button>
-      <button class="icon-btn" onclick="logout()" title="Cerrar sesión" aria-label="Cerrar sesión"><i class="fa-solid fa-arrow-right-from-bracket"></i></button>
-    </div>
-      <nav class="main-nav" aria-label="Navegación principal">
-        <button class="nav-tab active" onclick="switchMainView('gantt')" id="nav-gantt"><i class="fa-solid fa-bars-staggered"></i> <span class="nav-lbl-full">Cronograma Gantt</span><span class="nav-lbl-mob">Gantt</span> <span class="cnt" id="cnt-gantt">0</span></button>
-        <button class="nav-tab" onclick="switchMainView('calendario')" id="nav-calendario"><i class="fa-solid fa-calendar-days"></i> <span class="nav-lbl-full">Calendario</span><span class="nav-lbl-mob">Calendario</span> <span class="cnt" id="cnt-cal">0</span></button>
-        <button class="nav-tab" onclick="switchMainView('completadas')" id="nav-completadas"><i class="fa-solid fa-check-circle"></i> <span class="nav-lbl-full">Completadas & Cobro</span><span class="nav-lbl-mob">Cobro</span> <span class="cnt" id="cnt-comp">0</span></button>
-        <button class="nav-tab" onclick="switchMainView('canceladas')" id="nav-canceladas"><i class="fa-solid fa-ban"></i> <span class="nav-lbl-full">Canceladas</span><span class="nav-lbl-mob">Cancel.</span> <span class="cnt" id="cnt-canc">0</span></button>
-        <button class="nav-tab" onclick="switchMainView('gastos')" id="nav-gastos"><i class="fa-solid fa-receipt"></i> <span class="nav-lbl-full">Gastos</span><span class="nav-lbl-mob">Gastos</span> <span class="cnt" id="cnt-gastos">0</span></button>
-        <button class="nav-tab" onclick="switchMainView('proyecciones')" id="nav-proyecciones"><i class="fa-solid fa-chart-line"></i> <span class="nav-lbl-full">Proyecciones</span><span class="nav-lbl-mob">Proyecc.</span></button>
-        <button class="nav-tab" onclick="switchMainView('manto')" id="nav-manto"><i class="fa-solid fa-wrench"></i> <span class="nav-lbl-full">Manto</span><span class="nav-lbl-mob">Manto</span></button>
-      </nav>
-  </header>
+  </aside>
+
+  <div class="ent-main-stage">
+    <header class="top ent-topbar">
+      <div class="brand ent-context-head">
+        <div class="mark ent-mob-mark"><i class="fa-solid fa-bars-staggered"></i></div>
+        <div class="ent-breadcrumb">
+          <span class="ent-bc-root">Control de asignaciones</span>
+          <span class="ent-bc-sep" aria-hidden="true">/</span>
+          <h1 id="ent-view-title">Cronograma Gantt</h1>
+        </div>
+        <span class="contract">Contrato 3026000133</span>
+      </div>
+
+      <div class="top-tools">
+        <button type="button" class="ent-cmd-trigger" onclick="openCommandPalette()" title="Búsqueda rápida y comandos (Ctrl+K)">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <span>Ir a sucursal, CR o vista…</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <span id="permission-badge" class="pill pill-blue hidden"></span>
+        <span id="sync-status" role="status" aria-live="polite">Conectando…</span>
+        <button id="conflict-review" class="btn btn-line hidden" onclick="reviewConflict()">Revisar conflicto</button>
+        <button id="retry-save" class="btn btn-line hidden" onclick="saveData()">Reintentar guardado</button>
+        <button type="button" class="btn btn-line ent-zen-btn" id="btn-ent-zen" onclick="toggleGanttFocusMode()" title="Modo enfoque: ampliar espacio del Gantt (Z)">
+          <i class="fa-solid fa-expand-wide"></i>
+          <span>Enfoque</span>
+        </button>
+        <button class="btn btn-aqua" onclick="openNewUdaModal()"><i class="fa-solid fa-plus"></i> Nueva UDA</button>
+        <button class="icon-btn ent-top-only-mob" onclick="openChangePassModal(getCurrentUser())" title="Cambiar mi contraseña" aria-label="Cambiar mi contraseña"><i class="fa-solid fa-key"></i></button>
+        <button class="icon-btn ent-top-only-mob" onclick="openSettings()" title="Plazos, nube y respaldo" aria-label="Ajustes"><i class="fa-solid fa-sliders"></i></button>
+        <button class="icon-btn ent-top-only-mob" onclick="logout()" title="Cerrar sesión" aria-label="Cerrar sesión"><i class="fa-solid fa-arrow-right-from-bracket"></i></button>
+      </div>
+    </header>
   <div id="draft-banner" class="draft-banner hidden" role="status">
     <div><strong>Hay un borrador de tu sesión anterior</strong><p>Se guardó en este dispositivo. Recupéralo para revisarlo antes de enviarlo al servidor.</p></div>
     <div class="row-btns"><button class="btn btn-primary" onclick="recoverDraft()">Recuperar borrador</button><button class="btn btn-line" onclick="downloadDraft()">Descargar borrador</button><button class="btn btn-line" onclick="discardDraft()">Descartar</button></div>
@@ -911,6 +1010,8 @@
     </div>
   </div>
 
+  </div><!-- /ent-main-stage -->
+
   <!-- PANEL LATERAL -->
   <div class="scrim" id="scrim" onclick="closeDrawer()"></div>
   <aside inert id="drawer" class="drawer" aria-label="Detalle de la UDA">
@@ -1059,7 +1160,10 @@
             </div>
             <div class="f">
               <label for="edit-f-cert-prog"><i class="p-cert"></i>Certificación programada</label>
-              <input type="date" id="edit-f-cert-prog">
+              <div class="dt-row">
+                <input type="date" id="edit-f-cert-prog" aria-label="Fecha de certificación programada">
+                <input type="time" id="edit-h-cert-prog" aria-label="Hora de certificación programada" title="Hora (opcional)">
+              </div>
             </div>
             <div class="f">
               <label for="edit-f-visita-cert"><i class="p-cert"></i>Visita realizada</label>
@@ -1094,7 +1198,10 @@
           <div class="g3" style="margin-top:14px">
             <div class="f">
               <label for="edit-f-ini"><i class="p-exec"></i>Inicio de obra</label>
-              <input type="date" id="edit-f-ini" onchange="recalcDatesInDrawer(true)">
+              <div class="dt-row">
+                <input type="date" id="edit-f-ini" onchange="recalcDatesInDrawer(true)" aria-label="Fecha de inicio de obra">
+                <input type="time" id="edit-h-ini" aria-label="Hora de inicio de obra" title="Hora (opcional)">
+              </div>
             </div>
             <div class="f">
               <label for="edit-f-lim"><i class="p-late"></i>Límite compromiso</label>
@@ -1655,21 +1762,38 @@
     <div id="proposal-sheet" class="proposal-sheet"></div>
   </div>
 </div>
+
+<div id="cmdModal" class="modal ent-cmd-modal" aria-label="Búsqueda rápida y comandos" onclick="if(event.target===this)closeCommandPalette()">
+  <div class="ent-cmd-card" role="dialog" aria-modal="true">
+    <div class="ent-cmd-search">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input type="text" id="ent-cmd-input" placeholder="Buscar sucursal, UDA, CR, estado o cambiar de módulo…" autocomplete="off" spellcheck="false">
+      <kbd>ESC</kbd>
+    </div>
+    <div id="ent-cmd-results" class="ent-cmd-results"></div>
+    <div class="ent-cmd-foot">
+      <span><kbd>↑</kbd><kbd>↓</kbd> navegar</span>
+      <span><kbd>↵</kbd> abrir</span>
+      <span><kbd>Ctrl B</kbd> contraer menú</span>
+    </div>
+  </div>
+</div>
 </div>
 <script src="/vendor/purify.min.js" defer></script>
 <script src="/sanitize.js" defer></script>
-<script src="/app.js?v=20261216a" defer></script>
+<script src="/app.js?v=20261216c" defer></script>
 <script src="/cloud.js" defer></script>
-<script src="/permissions-ui.js?v=20261215s" defer></script>
+<script src="/permissions-ui.js?v=20261216c" defer></script>
 <script src="/documents.js" defer></script>
 <script src="/drawer-flow.js" defer></script>
 <script src="/search-ui.js" defer></script>
 <script src="/view-prefs.js" defer></script>
 <script src="/proyecciones-extra.js" defer></script>
-<script src="/calendario.js?v=20261216b" defer></script>
+<script src="/calendario.js?v=20261216c" defer></script>
 <script src="/mobile-ui.js?v=20261215f" defer></script>
 <script src="/mini-zip.js?v=20261215f" defer></script>
 <script src="/fotos-ia.js?v=20261215r" defer></script>
 <script src="/manto.js?v=20261215t" defer></script>
+<script src="/enterprise-ui.js?v=20261216d" defer></script>
 </body>
 </html>

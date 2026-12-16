@@ -19,7 +19,7 @@ function permissionForInput(input){
  const id=input.id||'';
  if(id.startsWith('doc-'))return 'links.add';if(id.startsWith('excel-')||id==='caratula-file')return 'excel.read';if(id.startsWith('chk-'))return 'documents.edit';if(input.closest('#visitas-list'))return 'visits.edit';
  const map={'edit-sucursal':'assignments.edit','edit-os':'assignments.edit','edit-direccion':'assignments.edit','edit-desc':'assignments.edit','edit-cr':'assignments.edit','edit-estatus':'assignments.edit','edit-tipo':'assignments.edit','edit-fichero':'assignments.edit','edit-folio':'assignments.edit','edit-prov':'assignments.edit','edit-encargado':'assignments.edit','edit-comentarios':'assignments.edit','edit-costo':'finance.edit','edit-venta':'finance.edit','edit-monto-aprobado':'finance.edit','edit-f-fact':'finance.edit','edit-f-pago':'finance.edit','edit-alcances':'deadlines.edit'};
- if(map[id])return map[id];if(id.startsWith('edit-f-')||id.startsWith('edit-sla-'))return 'deadlines.edit';return null;
+ if(map[id])return map[id];if(id.startsWith('edit-f-')||id.startsWith('edit-h-')||id.startsWith('edit-sla-'))return 'deadlines.edit';return null;
 }
 function applyDrawerPermissions(){
  if(!Access||!currentAccount)return;

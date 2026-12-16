@@ -57,7 +57,7 @@
     var timeHtml = tp
       ? ('<div class="cal-tl-time has-time"><strong>' + esc(tp.hm) + '</strong><span>' + esc(tp.ampm) + '</span></div>')
       : '<div class="cal-tl-time all-day"><span>Todo el</span><span>día</span></div>';
-    var badgeClean = ev.time ? 'Visita' : ev.badge;
+    var badgeClean = ev.time ? ev.badge.replace(/^\d{1,2}:\d{2}\s*[ap]\.\s*m\.\s*·\s*/i, '') : ev.badge;
     var metaParts = [];
     if (ev.cr) metaParts.push('CR ' + ev.cr);
     if (ev.region) metaParts.push(ev.region);
@@ -80,7 +80,7 @@
     var todayISO = formatDateISO(TODAY);
     var tomISO = formatDateISO(addDays(TODAY, 1));
     var visits = allEvents.filter(function (ev) {
-      return ev.type === 'VISITA' && (ev.date === todayISO || ev.date === tomISO);
+      return (ev.type === 'VISITA' || ev.type === 'OBRA') && (ev.date === todayISO || ev.date === tomISO);
     });
     if (!visits.length) {
       strip.classList.add('hidden');
@@ -90,8 +90,8 @@
     strip.classList.remove('hidden');
     strip.innerHTML =
       '<div class="cal-ts-head">' +
-        '<strong><i class="fa-solid fa-calendar-days"></i> Visitas próximas (Hoy / Mañana)</strong>' +
-        '<span>' + visits.length + (visits.length === 1 ? ' visita' : ' visitas') + '</span>' +
+        '<strong><i class="fa-solid fa-calendar-days"></i> Agenda próxima (Hoy / Mañana)</strong>' +
+        '<span>' + visits.length + (visits.length === 1 ? ' programado' : ' programados') + '</span>' +
       '</div>' +
       '<div class="cal-ts-cards">' +
         visits.map(function (ev) {
@@ -180,13 +180,18 @@
       }
       if (u.fCertProg) {
         var certDone = !!u.fVisitaCert || !!u.fCert;
+        var certTime = u.hCertProg || '';
+        var certTLbl = formatTimeLabel(certTime);
+        var certBaseBadge = certDone ? 'Cert. lista' : 'Visita cert.';
         pushEv(
           u.fCertProg,
           'VISITA',
-          certDone ? 'Cert. lista' : 'Visita cert.',
+          certTLbl ? (certTLbl + ' · ' + certBaseBadge) : certBaseBadge,
           'Visita certificación · ' + u.sucursal,
           certDone ? 'Visita de certificación ya atendida' : 'Programada para levantamiento / certificación',
-          !certDone && u.fCertProg < todayISO
+          !certDone && u.fCertProg < todayISO,
+          '',
+          certTime
         );
       }
       if (u.fVisitaCert && u.fVisitaCert !== u.fCertProg) {
@@ -231,7 +236,9 @@
       // 3. Inicio y término de obra
       if (u.fIni) {
         var spanEnd = u.fFin || u.fLim || '';
-        pushEv(u.fIni, 'OBRA', 'Inicio obra', 'Inicio de obra · ' + u.sucursal, u.desc, false, spanEnd);
+        var iniTime = u.hIni || '';
+        var iniTLbl = formatTimeLabel(iniTime);
+        pushEv(u.fIni, 'OBRA', iniTLbl ? (iniTLbl + ' · Inicio obra') : 'Inicio obra', 'Inicio de obra · ' + u.sucursal, u.desc, false, spanEnd, iniTime);
       }
       if (u.fFin) {
         pushEv(u.fFin, 'OBRA', 'Fin obra', 'Obra terminada · ' + u.sucursal, u.desc, false);
@@ -556,11 +563,12 @@
       } else {
         upHost.innerHTML = alerts.map(function (ev) {
           var upTime = ev.timeLabel ? ('<small class="cal-up-time">' + esc(ev.timeLabel) + '</small>') : '';
+          var upBadge = ev.time ? ev.badge.replace(/^\d{1,2}:\d{2}\s*[ap]\.\s*m\.\s*·\s*/i, '') : ev.badge;
           return '<div class="cal-up-row' + (ev.urgent ? ' is-urgent' : '') + '" data-cal-uda="' + esc(ev.uda) + '" role="button" tabindex="0">' +
             '<div class="cal-up-date">' + esc(formatShort(ev.date)) + upTime + '</div>' +
             '<div class="cal-up-info">' +
               '<strong>' + esc(ev.sucursal) + '</strong>' +
-              '<span>' + esc(ev.time ? 'Visita' : ev.badge) + ' · ' + esc(ev.region) + '</span>' +
+              '<span>' + esc(upBadge) + ' · ' + esc(ev.region) + '</span>' +
             '</div>' +
           '</div>';
         }).join('');

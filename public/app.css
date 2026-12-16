@@ -5091,3 +5091,10 @@ td.proy-empty{display:table-cell}
     min-width: 195px;
   }
 }
+
+/* Fecha + Hora en una sola fila (Certificación programada e Inicio de obra) */
+.dt-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr);
+  gap: 6px;
+}

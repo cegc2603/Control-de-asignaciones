@@ -1935,6 +1935,7 @@ function openDrawer(idx) {
 
     document.getElementById('edit-f-asig').value = u.fAsig || '';
     document.getElementById('edit-f-cert-prog').value = u.fCertProg || '';
+    const hCertEl = document.getElementById('edit-h-cert-prog'); if (hCertEl) hCertEl.value = u.hCertProg || '';
     document.getElementById('edit-f-visita-cert').value = u.fVisitaCert || '';
     document.getElementById('edit-f-cert').value = u.fCert || '';
     document.getElementById('edit-alcances').checked = !!u.alcancesPend;
@@ -1942,6 +1943,7 @@ function openDrawer(idx) {
     drawerVisitas = (u.visitas || []).map(v => ({ f: v.f || '', h: v.h || '', n: v.n || '' }));
     renderVisitasEditor();
     document.getElementById('edit-f-ini').value = u.fIni || '';
+    const hIniEl = document.getElementById('edit-h-ini'); if (hIniEl) hIniEl.value = u.hIni || '';
     document.getElementById('edit-f-lim').value = u.fLim || '';
     document.getElementById('edit-f-fin').value = u.fFin || '';
     const fFactEl = document.getElementById('edit-f-fact');
@@ -2053,12 +2055,16 @@ async function saveDrawerChanges() {
 
     u.fAsig = document.getElementById('edit-f-asig').value;
     u.fCertProg = document.getElementById('edit-f-cert-prog').value;
+    const hCertIn = document.getElementById('edit-h-cert-prog');
+    if (hCertIn) { if (hCertIn.value) u.hCertProg = hCertIn.value; else if ('hCertProg' in u) u.hCertProg = ''; }
     u.fVisitaCert = document.getElementById('edit-f-visita-cert').value;
     u.fCert = document.getElementById('edit-f-cert').value;
     u.alcancesPend = document.getElementById('edit-alcances').checked;
     u.fCot = document.getElementById('edit-f-cot').value;
     u.visitas = drawerVisitas.filter(v => v.f).sort((a, b) => a.f.localeCompare(b.f) || (a.h || '99:99').localeCompare(b.h || '99:99')).map(v => (v.h ? { f: v.f, h: v.h, n: (v.n || '').trim() } : { f: v.f, n: (v.n || '').trim() }));
     u.fIni = document.getElementById('edit-f-ini').value;
+    const hIniIn = document.getElementById('edit-h-ini');
+    if (hIniIn) { if (hIniIn.value) u.hIni = hIniIn.value; else if ('hIni' in u) u.hIni = ''; }
     u.fLim = document.getElementById('edit-f-lim').value;
     u.fFin = document.getElementById('edit-f-fin').value;
     const fFactIn = document.getElementById('edit-f-fact');

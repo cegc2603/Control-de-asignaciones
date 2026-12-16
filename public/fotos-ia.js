@@ -3328,27 +3328,4 @@
     }, true);
   }
 
-
-  window.retryUnclassifiedPhotos = function () {
-    if (state.running || !state.photos.length) return;
-    var resetCnt = 0;
-    state.photos.forEach(function (p) {
-      if (p.omitLocal) return;
-      if (!p.analyzed || (!p.asignaciones || !p.asignaciones.length)) {
-        p.analyzed = false;
-        p.manualEdit = false;
-        p.es_duplicada = false;
-        p.es_evidencia_obra = true;
-        p.descripcion = 'Pendiente de análisis';
-        resetCnt++;
-      }
-    });
-    if (!resetCnt) {
-      return setStatus('Todas las fotos únicas ya tienen clasificación asignada.');
-    }
-    renderFotosIaSummary();
-    renderFotosIaGrid();
-    setStatus(resetCnt + ' foto(s) marcadas para reintentar. Pulsa Analizar con IA.');
-  };
-
 })();
