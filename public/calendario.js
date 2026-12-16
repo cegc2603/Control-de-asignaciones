@@ -566,13 +566,16 @@
     });
 
     var todayISO = formatDateISO(TODAY);
+    var tomISO = formatDateISO(addDays(TODAY, 1));
     var html = '';
     grouped.forEach(function (list, iso) {
       var isToday = iso === todayISO;
-      html += '<div class="cal-ag-group' + (isToday ? ' today' : '') + '">' +
+      var isTom = iso === tomISO;
+      var isSel = iso === calState.selectedISO;
+      html += '<div class="cal-ag-group' + (isToday ? ' today' : '') + (isSel ? ' is-selected' : '') + '" data-ag-date="' + esc(iso) + '">' +
         '<div class="cal-ag-date">' +
           '<strong>' + esc(formatLongDateES(iso)) + '</strong>' +
-          (isToday ? '<span class="pill pill-blue">Hoy</span>' : '') +
+          (isToday ? '<span class="pill pill-blue">Hoy</span>' : (isTom ? '<span class="pill pill-aqua">Mañana</span>' : '')) +
         '</div>' +
         '<div class="cal-ag-items">' +
           list.map(function (ev) { return renderTimelineCard(ev, true); }).join('') +
@@ -743,19 +746,65 @@
     renderCalendarioView();
   };
 
+  function scrollToAgendaDate(targetISO) {
+    if (calState.mode !== 'agenda') return;
+    requestAnimationFrame(function () {
+      var host = el('cal-agenda-list');
+      if (!host) return;
+      var groups = Array.from(host.querySelectorAll('.cal-ag-group[data-ag-date]'));
+      if (!groups.length) return;
+      var targetNode = groups.find(function (g) { return g.getAttribute('data-ag-date') === targetISO; });
+      if (!targetNode) {
+        targetNode = groups.find(function (g) { return g.getAttribute('data-ag-date') >= targetISO; }) || groups[groups.length - 1];
+      }
+      if (!targetNode) return;
+
+      targetNode.classList.remove('ag-flash');
+      void targetNode.offsetWidth;
+      targetNode.classList.add('ag-flash');
+
+      // En móvil scrollea .cal-page-wrap; en escritorio ancho puede scrollear .cal-agenda-wrap o .cal-page-wrap
+      var agWrap = el('cal-agenda-wrap');
+      var pageWrap = document.querySelector('#view-calendario .cal-page-wrap');
+      if (agWrap && agWrap.scrollHeight > agWrap.clientHeight + 8 && getComputedStyle(agWrap).overflowY !== 'visible') {
+        var topInAg = targetNode.getBoundingClientRect().top - agWrap.getBoundingClientRect().top + agWrap.scrollTop - 8;
+        agWrap.scrollTo({ top: Math.max(0, topInAg), behavior: 'smooth' });
+      } else if (pageWrap) {
+        var topInPage = targetNode.getBoundingClientRect().top - pageWrap.getBoundingClientRect().top + pageWrap.scrollTop - 12;
+        pageWrap.scrollTo({ top: Math.max(0, topInPage), behavior: 'smooth' });
+      } else {
+        targetNode.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+  }
+
   window.calGoToday = function () {
+    var iso = formatDateISO(TODAY);
     calState.year = TODAY.getFullYear();
     calState.month = TODAY.getMonth();
-    calState.selectedISO = formatDateISO(TODAY);
+    calState.selectedISO = iso;
     renderCalendarioView();
+    if (calState.mode === 'agenda') {
+      scrollToAgendaDate(iso);
+    } else if (window.innerWidth <= 820) {
+      var sideCard = document.querySelector('#view-calendario .cal-side-card');
+      if (sideCard) sideCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
   };
 
   window.calGoTomorrow = function () {
     var tom = addDays(TODAY, 1);
+    var iso = formatDateISO(tom);
     calState.year = tom.getFullYear();
     calState.month = tom.getMonth();
-    calState.selectedISO = formatDateISO(tom);
+    calState.selectedISO = iso;
     renderCalendarioView();
+    if (calState.mode === 'agenda') {
+      scrollToAgendaDate(iso);
+    } else if (window.innerWidth <= 820) {
+      var sideCard = document.querySelector('#view-calendario .cal-side-card');
+      if (sideCard) sideCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
   };
 
   window.calToggleMobileFilters = function () {
@@ -782,9 +831,14 @@
   }
 
   window.calSetViewMode = function (mode) {
-    calState.mode = mode === 'agenda' ? 'agenda' : 'grid';
+    var nextMode = mode === 'agenda' ? 'agenda' : 'grid';
+    var switchedToAgenda = nextMode === 'agenda' && calState.mode !== 'agenda';
+    calState.mode = nextMode;
     syncCalModeDom();
     renderCalendarioView();
+    if (switchedToAgenda) {
+      scrollToAgendaDate(calState.selectedISO || formatDateISO(TODAY));
+    }
   };
 
   window.renderCalendarioView = function () {
