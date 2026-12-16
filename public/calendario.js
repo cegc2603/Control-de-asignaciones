@@ -32,6 +32,80 @@
   function el(id) { return document.getElementById(id); }
   function pad(n) { return String(n).padStart(2, '0'); }
   function isoOf(y, m, d) { return y + '-' + pad(m + 1) + '-' + pad(d); }
+  function formatTimeLabel(hhmm) {
+    if (!hhmm || !/^\d{2}:\d{2}$/.test(hhmm)) return '';
+    var parts = hhmm.split(':');
+    var h = parseInt(parts[0], 10);
+    var m = parts[1];
+    var ampm = h >= 12 ? 'p. m.' : 'a. m.';
+    var h12 = h % 12;
+    if (h12 === 0) h12 = 12;
+    return h12 + ':' + m + ' ' + ampm;
+  }
+  function splitTimeParts(hhmm) {
+    if (!hhmm || !/^\d{2}:\d{2}$/.test(hhmm)) return null;
+    var parts = hhmm.split(':');
+    var h = parseInt(parts[0], 10);
+    var m = parts[1];
+    var ampm = h >= 12 ? 'p. m.' : 'a. m.';
+    var h12 = h % 12;
+    if (h12 === 0) h12 = 12;
+    return { hm: h12 + ':' + m, ampm: ampm };
+  }
+  function renderTimelineCard(ev, showEncargado) {
+    var tp = splitTimeParts(ev.time);
+    var timeHtml = tp
+      ? ('<div class="cal-tl-time has-time"><strong>' + esc(tp.hm) + '</strong><span>' + esc(tp.ampm) + '</span></div>')
+      : '<div class="cal-tl-time all-day"><span>Todo el</span><span>día</span></div>';
+    var badgeClean = ev.time ? 'Visita' : ev.badge;
+    var metaParts = [];
+    if (ev.cr) metaParts.push('CR ' + ev.cr);
+    if (ev.region) metaParts.push(ev.region);
+    if (showEncargado && ev.encargado) metaParts.push(ev.encargado);
+    return '<article class="cal-tl-item ' + typeClass(ev.type, ev.urgent) + '" data-cal-uda="' + esc(ev.uda) + '" role="button" tabindex="0">' +
+      timeHtml +
+      '<div class="cal-tl-body">' +
+        '<div class="cal-di-top">' +
+          '<span class="cal-di-badge">' + esc(badgeClean) + '</span>' +
+          '<span class="cal-di-meta">' + esc(metaParts.join(' · ')) + '</span>' +
+        '</div>' +
+        '<div class="cal-di-title">' + esc(ev.sucursal) + '</div>' +
+        '<div class="cal-di-desc">' + esc(ev.detail) + '</div>' +
+      '</div>' +
+    '</article>';
+  }
+  function renderTodayVisitsStrip(allEvents) {
+    var strip = el('cal-today-visits-strip');
+    if (!strip) return;
+    var todayISO = formatDateISO(TODAY);
+    var tomISO = formatDateISO(addDays(TODAY, 1));
+    var visits = allEvents.filter(function (ev) {
+      return ev.type === 'VISITA' && (ev.date === todayISO || ev.date === tomISO);
+    });
+    if (!visits.length) {
+      strip.classList.add('hidden');
+      strip.innerHTML = '';
+      return;
+    }
+    strip.classList.remove('hidden');
+    strip.innerHTML =
+      '<div class="cal-ts-head">' +
+        '<strong><i class="fa-solid fa-calendar-days"></i> Visitas próximas (Hoy / Mañana)</strong>' +
+        '<span>' + visits.length + (visits.length === 1 ? ' visita' : ' visitas') + '</span>' +
+      '</div>' +
+      '<div class="cal-ts-cards">' +
+        visits.map(function (ev) {
+          var dayLbl = ev.date === todayISO ? 'Hoy' : 'Mañana';
+          var tp = splitTimeParts(ev.time);
+          var timeTag = tp ? (tp.hm + ' ' + tp.ampm) : 'Sin hora';
+          return '<button type="button" class="cal-ts-card" data-cal-uda="' + esc(ev.uda) + '">' +
+            '<span class="cal-ts-when"><b>' + dayLbl + '</b> · ' + esc(timeTag) + '</span>' +
+            '<strong>' + esc(ev.sucursal) + '</strong>' +
+            '<small>' + esc(ev.detail) + '</small>' +
+          '</button>';
+        }).join('') +
+      '</div>';
+  }
   function esc(s) {
     return typeof escapeText === 'function'
       ? escapeText(String(s == null ? '' : s))
@@ -76,11 +150,14 @@
 
       var done = isCompleted(u);
 
-      function pushEv(dateStr, typeKey, badge, title, detail, urgent, activeSpanEnd) {
+      function pushEv(dateStr, typeKey, badge, title, detail, urgent, activeSpanEnd, timeStr) {
         if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return;
         if (!calState.enabledTypes[typeKey]) return;
+        var cleanTime = (timeStr && /^\d{2}:\d{2}$/.test(timeStr)) ? timeStr : '';
         events.push({
           date: dateStr,
+          time: cleanTime,
+          timeLabel: formatTimeLabel(cleanTime),
           endDate: activeSpanEnd || '',
           type: typeKey,
           badge: badge,
@@ -144,7 +221,9 @@
       if (Array.isArray(u.visitas)) {
         u.visitas.forEach(function (v) {
           if (v && v.f) {
-            pushEv(v.f, 'VISITA', 'Visita', 'Visita · ' + u.sucursal, v.n ? ('Nota: ' + v.n) : u.desc, false);
+            var tLbl = formatTimeLabel(v.h || '');
+            var badgeTxt = tLbl ? (tLbl + ' · Visita') : 'Visita';
+            pushEv(v.f, 'VISITA', badgeTxt, 'Visita · ' + u.sucursal, v.n ? ('Nota: ' + v.n) : u.desc, false, '', v.h || '');
           }
         });
       }
@@ -209,6 +288,9 @@
     events.sort(function (a, b) {
       if (a.date !== b.date) return a.date.localeCompare(b.date);
       if (a.urgent !== b.urgent) return a.urgent ? -1 : 1;
+      if (a.time && b.time && a.time !== b.time) return a.time.localeCompare(b.time);
+      if (a.time && !b.time) return -1;
+      if (!a.time && b.time) return 1;
       return (priority[a.type] || 9) - (priority[b.type] || 9);
     });
 
@@ -410,16 +492,7 @@
           (isToday ? '<span class="pill pill-blue">Hoy</span>' : '') +
         '</div>' +
         '<div class="cal-ag-items">' +
-          list.map(function (ev) {
-            return '<article class="cal-detail-item ' + typeClass(ev.type, ev.urgent) + '" data-cal-uda="' + esc(ev.uda) + '" role="button" tabindex="0">' +
-              '<div class="cal-di-top">' +
-                '<span class="cal-di-badge">' + esc(ev.badge) + '</span>' +
-                '<span class="cal-di-meta">CR ' + esc(ev.cr) + ' · ' + esc(ev.region) + (ev.encargado ? (' · ' + esc(ev.encargado)) : '') + '</span>' +
-              '</div>' +
-              '<div class="cal-di-title">' + esc(ev.sucursal) + '</div>' +
-              '<div class="cal-di-desc">' + esc(ev.detail) + '</div>' +
-            '</article>';
-          }).join('') +
+          list.map(function (ev) { return renderTimelineCard(ev, true); }).join('') +
         '</div>' +
       '</div>';
     });
@@ -451,16 +524,7 @@
       if (!totalItems) {
         listHost.innerHTML = '<div class="cal-side-empty">Sin actividades en esta fecha.</div>';
       } else {
-        var html = dayList.map(function (ev) {
-          return '<article class="cal-detail-item ' + typeClass(ev.type, ev.urgent) + '" data-cal-uda="' + esc(ev.uda) + '" role="button" tabindex="0">' +
-            '<div class="cal-di-top">' +
-              '<span class="cal-di-badge">' + esc(ev.badge) + '</span>' +
-              '<span class="cal-di-meta">CR ' + esc(ev.cr) + ' · ' + esc(ev.region) + '</span>' +
-            '</div>' +
-            '<div class="cal-di-title">' + esc(ev.sucursal) + '</div>' +
-            '<div class="cal-di-desc">' + esc(ev.detail) + '</div>' +
-          '</article>';
-        }).join('');
+        var html = dayList.map(function (ev) { return renderTimelineCard(ev, true); }).join('');
 
         if (runningToday.length) {
           html += runningToday.map(function (u) {
@@ -491,11 +555,12 @@
         upHost.innerHTML = '<div class="cal-side-empty">Todo al día: sin vencimientos ni compromisos críticos en los próximos 14 días.</div>';
       } else {
         upHost.innerHTML = alerts.map(function (ev) {
+          var upTime = ev.timeLabel ? ('<small class="cal-up-time">' + esc(ev.timeLabel) + '</small>') : '';
           return '<div class="cal-up-row' + (ev.urgent ? ' is-urgent' : '') + '" data-cal-uda="' + esc(ev.uda) + '" role="button" tabindex="0">' +
-            '<div class="cal-up-date">' + esc(formatShort(ev.date)) + '</div>' +
+            '<div class="cal-up-date">' + esc(formatShort(ev.date)) + upTime + '</div>' +
             '<div class="cal-up-info">' +
               '<strong>' + esc(ev.sucursal) + '</strong>' +
-              '<span>' + esc(ev.badge) + ' · ' + esc(ev.region) + '</span>' +
+              '<span>' + esc(ev.time ? 'Visita' : ev.badge) + ' · ' + esc(ev.region) + '</span>' +
             '</div>' +
           '</div>';
         }).join('');
@@ -539,6 +604,15 @@
           calState.month = dObj.getMonth();
         }
         renderCalendarioView();
+        if (window.innerWidth <= 820) {
+          var sideCard = document.querySelector('#view-calendario .cal-side-card');
+          if (sideCard) {
+            sideCard.classList.remove('mob-flash');
+            void sideCard.offsetWidth;
+            sideCard.classList.add('mob-flash');
+            sideCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+        }
       }
     });
 
@@ -587,6 +661,25 @@
     renderCalendarioView();
   };
 
+  window.calGoTomorrow = function () {
+    var tom = addDays(TODAY, 1);
+    calState.year = tom.getFullYear();
+    calState.month = tom.getMonth();
+    calState.selectedISO = formatDateISO(tom);
+    renderCalendarioView();
+  };
+
+  window.calToggleMobileFilters = function () {
+    var root = el('view-calendario');
+    var btn = el('cal-mob-filter-btn');
+    if (!root) return;
+    var open = root.classList.toggle('cal-mob-filters-open');
+    if (btn) {
+      btn.classList.toggle('on', open);
+      btn.setAttribute('aria-expanded', String(open));
+    }
+  };
+
   window.calSetViewMode = function (mode) {
     calState.mode = mode === 'agenda' ? 'agenda' : 'grid';
     var bGrid = el('cal-mode-grid'), bAg = el('cal-mode-agenda');
@@ -624,6 +717,7 @@
 
     renderTypeChips(monthEvents);
     renderCalendarKpis(monthEvents, activeWorks, overdueAll);
+    renderTodayVisitsStrip(allEvents);
 
     if (calState.mode === 'grid') renderMonthGrid(byDate);
     else renderAgendaMode(monthEvents);

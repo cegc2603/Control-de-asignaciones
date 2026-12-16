@@ -32,8 +32,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/app.css?v=20261215s">
-<link rel="stylesheet" href="/rediseno.css?v=2">
+<link rel="stylesheet" href="/app.css?v=20261216b">
 <meta name="robots" content="noindex,nofollow">
 </head>
 <body>
@@ -195,7 +194,10 @@
             <button type="button" class="btn btn-line cal-nav-btn" onclick="calShiftMonth(-1)" aria-label="Mes anterior"><i class="fa-solid fa-chevron-left"></i></button>
             <h2 id="cal-month-title">Diciembre 2026</h2>
             <button type="button" class="btn btn-line cal-nav-btn" onclick="calShiftMonth(1)" aria-label="Mes siguiente"><i class="fa-solid fa-chevron-right"></i></button>
-            <button type="button" class="btn btn-line cal-today-btn" onclick="calGoToday()">Hoy</button>
+            <div class="cal-quick-btns">
+              <button type="button" class="btn btn-line cal-today-btn" onclick="calGoToday()">Hoy</button>
+              <button type="button" class="btn btn-line cal-today-btn" onclick="calGoTomorrow()">Mañana</button>
+            </div>
           </div>
 
           <div class="cal-controls">
@@ -203,12 +205,17 @@
               <button type="button" id="cal-mode-grid" class="on" onclick="calSetViewMode('grid')">Mes</button>
               <button type="button" id="cal-mode-agenda" onclick="calSetViewMode('agenda')">Agenda</button>
             </div>
-            <select id="cal-filter-region" aria-label="Filtrar calendario por estado" onchange="renderCalendarioView()">
-              <option value="ALL">Todos los estados</option>
-            </select>
-            <select id="cal-filter-encargado" aria-label="Filtrar calendario por encargado" onchange="renderCalendarioView()">
-              <option value="ALL">Todos los encargados</option>
-            </select>
+            <button type="button" class="btn btn-line cal-mob-filter-btn" id="cal-mob-filter-btn" onclick="calToggleMobileFilters()" aria-expanded="false">
+              <i class="fa-solid fa-sliders"></i> Filtros
+            </button>
+            <div class="cal-filter-selects">
+              <select id="cal-filter-region" aria-label="Filtrar calendario por estado" onchange="renderCalendarioView()">
+                <option value="ALL">Todos los estados</option>
+              </select>
+              <select id="cal-filter-encargado" aria-label="Filtrar calendario por encargado" onchange="renderCalendarioView()">
+                <option value="ALL">Todos los encargados</option>
+              </select>
+            </div>
           </div>
         </div>
 
@@ -217,6 +224,8 @@
           <div class="kpi-strip cal-kpis" id="cal-kpis"></div>
         </div>
       </div>
+
+      <div id="cal-today-visits-strip" class="cal-today-strip hidden" aria-label="Visitas programadas hoy y mañana"></div>
 
       <div class="cal-workspace">
         <section class="page-card cal-board-card">
@@ -892,7 +901,10 @@
             <h3>Equipos detectados (<span id="manto-equipos-cnt">0</span>)</h3>
             <p>Puedes ajustar nombres u observaciones técnicas y pulsar <b>Regenerar PPTX (Sin IA)</b> sin gastar cuota.</p>
           </div>
-          <button type="button" class="btn btn-aqua" onclick="runMantoRegenerateNoIa()"><i class="fa-solid fa-download"></i> Descargar PPTX actualizado</button>
+          <div class="row-btns" style="margin:0">
+            <button type="button" class="btn btn-line" onclick="addMantoEquipoManual()"><i class="fa-solid fa-plus"></i> Agregar equipo</button>
+            <button type="button" class="btn btn-aqua" onclick="runMantoRegenerateNoIa()"><i class="fa-solid fa-download"></i> Descargar PPTX actualizado</button>
+          </div>
         </div>
         <div id="manto-equipos-list" class="manto-equipos-list"></div>
       </section>
@@ -1646,7 +1658,7 @@
 </div>
 <script src="/vendor/purify.min.js" defer></script>
 <script src="/sanitize.js" defer></script>
-<script src="/app.js?v=20261215s" defer></script>
+<script src="/app.js?v=20261216a" defer></script>
 <script src="/cloud.js" defer></script>
 <script src="/permissions-ui.js?v=20261215s" defer></script>
 <script src="/documents.js" defer></script>
@@ -1654,10 +1666,10 @@
 <script src="/search-ui.js" defer></script>
 <script src="/view-prefs.js" defer></script>
 <script src="/proyecciones-extra.js" defer></script>
-<script src="/calendario.js" defer></script>
+<script src="/calendario.js?v=20261216b" defer></script>
 <script src="/mobile-ui.js?v=20261215f" defer></script>
 <script src="/mini-zip.js?v=20261215f" defer></script>
 <script src="/fotos-ia.js?v=20261215r" defer></script>
-<script src="/manto.js?v=20261215s" defer></script>
+<script src="/manto.js?v=20261215t" defer></script>
 </body>
 </html>

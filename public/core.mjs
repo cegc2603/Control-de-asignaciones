@@ -56,7 +56,7 @@ export function validateRecord(kind,r){
   for(const k of ['alcancesPend','accesos','cert','caratula','actaIni','actaEnt','ppt','vobo','montoAprobado'])if(k in r&&typeof r[k]!=='boolean')return `El campo ${k} debe ser sí o no.`;
   if('costoOrigen' in r&&!['gastos','manual'].includes(r.costoOrigen))return 'Origen del costo inválido.';
   if('documentos' in r&&(!Array.isArray(r.documentos)||r.documentos.length>100||r.documentos.some(d=>!plain(d)||!text(d.id,36)||!/^[-a-zA-Z0-9]{1,36}$/.test(d.id)||!text(d.nombre,200)||!d.nombre.trim()||!text(d.tipo,80)||!text(d.url,2000)||!validDocumentUrl(d.url))||new Set(r.documentos.map(d=>d.id)).size!==r.documentos.length))return 'Revisa los documentos: máximo 100 enlaces HTTPS válidos con nombre y tipo.';
-  if('visitas' in r&&(!Array.isArray(r.visitas)||r.visitas.length>1000||r.visitas.some(v=>!plain(v)||!validDate(v.f,false)||!text(v.n,2000))))return 'Cada visita necesita una fecha válida y una nota de texto.';
+  if('visitas' in r&&(!Array.isArray(r.visitas)||r.visitas.length>1000||r.visitas.some(v=>!plain(v)||!validDate(v.f,false)||!text(v.n,2000)||('h' in v&&v.h!==''&&(typeof v.h!=='string'||!/^\d{2}:\d{2}$/.test(v.h))))))return 'Cada visita necesita una fecha válida, hora opcional (HH:MM) y una nota de texto.';
  }else if(kind==='gastos'){
   if(!Number.isSafeInteger(r.id)||r.id<=0||!money(r.monto))return 'Identificador o monto de gasto inválidos.';
   if('fecha' in r&&!validDate(r.fecha))return 'Fecha de gasto inválida.';

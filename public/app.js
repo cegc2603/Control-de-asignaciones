@@ -1780,7 +1780,8 @@ function visitDots(u, cy, r, W) {
         if (!d) return '';
         const x = Math.floor((d - GANTT_START) / 86400000) * dayWidth + dayWidth / 2;
         if (x < 0 || x > W) return '';
-        return `<div class="vdot" style="left:${x - r}px;top:${cy - r}px;width:${2 * r}px;height:${2 * r}px" title="Visita ${fmtD(d)}${v.n ? ' · ' + escAttr(v.n) : ''}" onclick="event.stopPropagation();openDrawer(${u._idx})"></div>`;
+        const hTxt = v.h ? (' · ' + escAttr(v.h)) : '';
+        return `<div class="vdot" style="left:${x - r}px;top:${cy - r}px;width:${2 * r}px;height:${2 * r}px" title="Visita ${fmtD(d)}${hTxt}${v.n ? ' · ' + escAttr(v.n) : ''}" onclick="event.stopPropagation();openDrawer(${u._idx})"></div>`;
     }).join('');
 }
 
@@ -1790,11 +1791,12 @@ function renderVisitasEditor() {
     el.innerHTML = drawerVisitas.map((v, i) => `
         <div class="vis-row">
             <input type="date" value="${escAttr(v.f)}" onchange="drawerVisitas[${i}].f=this.value" aria-label="Fecha de la visita">
+            <input type="time" value="${escAttr(v.h || '')}" onchange="drawerVisitas[${i}].h=this.value" aria-label="Hora de la visita" title="Hora de la visita (opcional)">
             <input type="text" value="${escAttr(v.n)}" oninput="drawerVisitas[${i}].n=this.value" placeholder="Nota" aria-label="Nota de la visita">
             <button type="button" class="x" onclick="removeVisita(${i})" aria-label="Quitar visita"><i class="fa-solid fa-xmark"></i></button>
         </div>`).join('');
 }
-function addVisita() { drawerVisitas.push({ f: formatDateISO(TODAY), n: '' }); renderVisitasEditor(); }
+function addVisita() { drawerVisitas.push({ f: formatDateISO(TODAY), h: '', n: '' }); renderVisitasEditor(); }
 function removeVisita(i) { drawerVisitas.splice(i, 1); renderVisitasEditor(); }
 
 // Rango del calendario: se ajusta a las asignaciones visibles (sin meses vacíos)
@@ -1937,7 +1939,7 @@ function openDrawer(idx) {
     document.getElementById('edit-f-cert').value = u.fCert || '';
     document.getElementById('edit-alcances').checked = !!u.alcancesPend;
     document.getElementById('edit-f-cot').value = u.fCot || '';
-    drawerVisitas = (u.visitas || []).map(v => ({ f: v.f || '', n: v.n || '' }));
+    drawerVisitas = (u.visitas || []).map(v => ({ f: v.f || '', h: v.h || '', n: v.n || '' }));
     renderVisitasEditor();
     document.getElementById('edit-f-ini').value = u.fIni || '';
     document.getElementById('edit-f-lim').value = u.fLim || '';
@@ -2055,7 +2057,7 @@ async function saveDrawerChanges() {
     u.fCert = document.getElementById('edit-f-cert').value;
     u.alcancesPend = document.getElementById('edit-alcances').checked;
     u.fCot = document.getElementById('edit-f-cot').value;
-    u.visitas = drawerVisitas.filter(v => v.f).sort((a, b) => a.f.localeCompare(b.f)).map(v => ({ f: v.f, n: (v.n || '').trim() }));
+    u.visitas = drawerVisitas.filter(v => v.f).sort((a, b) => a.f.localeCompare(b.f) || (a.h || '99:99').localeCompare(b.h || '99:99')).map(v => (v.h ? { f: v.f, h: v.h, n: (v.n || '').trim() } : { f: v.f, n: (v.n || '').trim() }));
     u.fIni = document.getElementById('edit-f-ini').value;
     u.fLim = document.getElementById('edit-f-lim').value;
     u.fFin = document.getElementById('edit-f-fin').value;
