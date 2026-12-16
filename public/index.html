@@ -34,7 +34,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/app.css?v=20261216f">
-<link rel="stylesheet" href="/enterprise.css?v=20261216r">
+<link rel="stylesheet" href="/enterprise.css?v=20261216s">
 <meta name="robots" content="noindex,nofollow">
 </head>
 <body>
@@ -1097,7 +1097,7 @@
         <p id="drawer-desc"></p>
       </div>
       <div class="d-head-actions">
-        <button type="button" id="btn-drawer-timeline" class="d-tl-toggle" onclick="toggleDrawerTimeline()" title="Mostrar u ocultar línea de tiempo" aria-pressed="true">
+        <button type="button" id="btn-drawer-timeline" class="d-tl-toggle" onclick="toggleDrawerTimeline(true)" title="Mostrar u ocultar línea de tiempo" aria-pressed="true">
           <i class="fa-solid fa-sidebar-toggle"></i>
         </button>
         <button class="x" onclick="closeDrawer()" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
@@ -1320,7 +1320,7 @@
         <section class="sec d-card">
           <div class="d-sec-head"><span class="d-step">06</span><h3>Bitácora y pendientes</h3></div>
           <div class="f span-all">
-            <textarea id="edit-comentarios" rows="3"></textarea>
+            <textarea id="edit-comentarios" rows="3" oninput="if(typeof refreshDrawerTimelineBitacora==='function')refreshDrawerTimelineBitacora()"></textarea>
           </div>
         </section>
 
@@ -1838,7 +1838,7 @@
 </div>
 <script src="/vendor/purify.min.js" defer></script>
 <script src="/sanitize.js?v=20261216i" defer></script>
-<script src="/app.js?v=20261216k" defer></script>
+<script src="/app.js?v=20261216s" defer></script>
 <script src="/cloud.js?v=20261216f" defer></script>
 <script src="/permissions-ui.js?v=20261216f" defer></script>
 <script src="/documents.js" defer></script>

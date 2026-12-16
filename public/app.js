@@ -1887,7 +1887,7 @@ function renderAll() {
                         <div class="n"><b class="${p.cls}"></b><span title="${p.name}">${p.name}</span></div>
                         <em>${p.status}</em>
                     </div>
-                `).join('') : ''}
+                `).join('') + `<div class="mob-card-tl" onclick="openDrawer(${u._idx})">${buildUdaTimelineMarkup(u).html}</div>` : ''}
             </div>
         `;
 
@@ -2146,23 +2146,30 @@ function syncDrawerTimelineLayout() {
     if (btn) btn.setAttribute('aria-pressed', String(isDesktop ? shouldShowSide : mobTimelineOpen));
 }
 
-function toggleDrawerTimeline() {
+function toggleDrawerTimeline(fromHeaderBtn) {
     if (window.innerWidth > 960) {
         drawerTimelineCollapsed = !drawerTimelineCollapsed;
     } else {
-        mobTimelineOpen = !mobTimelineOpen;
+        const fechasPane = document.getElementById('tab-fechas');
+        const onOtherTab = fechasPane && fechasPane.classList.contains('hidden');
+        if (fromHeaderBtn && onOtherTab) {
+            switchDrawerTab('tab-fechas');
+            mobTimelineOpen = true;
+        } else {
+            mobTimelineOpen = !mobTimelineOpen;
+        }
+        syncDrawerTimelineLayout();
         const mobBox = document.getElementById('mob-uda-timeline');
-        if (mobBox && mobTimelineOpen) mobBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        if (mobBox && mobTimelineOpen) {
+            requestAnimationFrame(() => mobBox.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+        }
+        return;
     }
     syncDrawerTimelineLayout();
 }
 
-function renderDrawerTimeline(u) {
-    const listEl = document.getElementById('uda-tl-list');
-    const titleEl = document.getElementById('uda-tl-title');
-    if (!listEl || !u) return;
-    if (titleEl) titleEl.textContent = u.sucursal || u.uda;
-
+function buildUdaTimelineMarkup(u, overrideComment) {
+    if (!u) return { html: '<div class="uda-tl-empty">Sin fechas registradas aún.</div>', milestoneCount: 0, hasBitacora: false };
     const sMeta = getUdaScheduleMeta(u);
     const realVis = parseRealVisitas(u);
     const items = [];
@@ -2258,19 +2265,34 @@ function renderDrawerTimeline(u) {
     }
 
     items.sort((a, b) => a.sort.localeCompare(b.sort));
+    const milestoneCount = items.length;
 
-    const mobListEl = document.getElementById('mob-uda-tl-list');
-    const mobCntEl = document.getElementById('mob-uda-tl-count');
-    if (mobCntEl) mobCntEl.textContent = items.length ? `${items.length} hitos` : 'Sin hitos';
-
-    if (!items.length) {
-        const emptyHtml = '<div class="uda-tl-empty">Sin fechas registradas aún.</div>';
-        listEl.innerHTML = emptyHtml;
-        if (mobListEl) mobListEl.innerHTML = emptyHtml;
-        return;
+    // Bitácora y pendientes siempre al final de la línea de tiempo (sin fecha)
+    const rawNote = overrideComment !== undefined ? String(overrideComment || '') : String(u.comentarios || '');
+    const cleanNote = rawNote.trim();
+    const hasBitacora = !!cleanNote && cleanNote.toUpperCase() !== 'NUEVA ASIGNACIÓN REGISTRADA';
+    if (hasBitacora) {
+        items.push({
+            isBitacora: true,
+            tone: 'note',
+            label: 'Bitácora y pendientes',
+            sub: cleanNote
+        });
     }
 
-    const rowsMarkup = items.map(it => `
+    if (!items.length) {
+        return { html: '<div class="uda-tl-empty">Sin fechas ni notas registradas aún.</div>', milestoneCount: 0, hasBitacora: false };
+    }
+
+    const html = items.map(it => it.isBitacora ? `
+        <div class="uda-tl-row tone-note is-bitacora">
+            <span class="uda-tl-dot" aria-hidden="true"></span>
+            <div class="uda-tl-info uda-tl-bitacora-box">
+                <strong>${escapeText(it.label)}</strong>
+                <p class="uda-tl-note-txt">${escapeText(it.sub)}</p>
+            </div>
+        </div>
+    ` : `
         <div class="uda-tl-row tone-${it.tone}">
             <span class="uda-tl-dot" aria-hidden="true"></span>
             <div class="uda-tl-info">
@@ -2280,9 +2302,36 @@ function renderDrawerTimeline(u) {
             <span class="uda-tl-date">${escapeText(it.dateText || formatShort(it.date))}</span>
         </div>
     `).join('');
-    listEl.innerHTML = rowsMarkup;
-    if (mobListEl) mobListEl.innerHTML = rowsMarkup;
+
+    return { html, milestoneCount, hasBitacora };
 }
+
+function renderDrawerTimeline(u, overrideComment) {
+    const listEl = document.getElementById('uda-tl-list');
+    const titleEl = document.getElementById('uda-tl-title');
+    if (!listEl || !u) return;
+    if (titleEl) titleEl.textContent = u.sucursal || u.uda;
+
+    const { html, milestoneCount, hasBitacora } = buildUdaTimelineMarkup(u, overrideComment);
+    const mobListEl = document.getElementById('mob-uda-tl-list');
+    const mobCntEl = document.getElementById('mob-uda-tl-count');
+    if (mobCntEl) {
+        const parts = [];
+        if (milestoneCount) parts.push(`${milestoneCount} ${milestoneCount === 1 ? 'hito' : 'hitos'}`);
+        if (hasBitacora) parts.push('bitácora');
+        mobCntEl.textContent = parts.length ? parts.join(' · ') : 'Sin hitos';
+    }
+
+    listEl.innerHTML = html;
+    if (mobListEl) mobListEl.innerHTML = html;
+}
+
+function refreshDrawerTimelineBitacora() {
+    if (selectedUdaIndex === null || !udas[selectedUdaIndex]) return;
+    const liveVal = document.getElementById('edit-comentarios')?.value || '';
+    renderDrawerTimeline(udas[selectedUdaIndex], liveVal);
+}
+window.refreshDrawerTimelineBitacora = refreshDrawerTimelineBitacora;
 window.toggleDrawerTimeline = toggleDrawerTimeline;
 window.renderDrawerTimeline = renderDrawerTimeline;
 window.syncDrawerTimelineLayout = syncDrawerTimelineLayout;
