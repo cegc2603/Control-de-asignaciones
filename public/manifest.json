@@ -1,25 +1,38 @@
 {
+  "id": "/",
   "name": "Control de asignaciones · ITS MAID",
   "short_name": "Asignaciones",
-  "description": "Calendario ejecutivo, cronograma Gantt, cobranza y proyecciones operativas.",
+  "description": "Calendario ejecutivo, asignaciones activas, cobranza y reportes preventivos.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#071D3D",
-  "theme_color": "#071D3D",
+  "background_color": "#FFFFFF",
+  "theme_color": "#0A2246",
   "icons": [
     {
-      "src": "/brand/its-maid-logo.png",
+      "src": "/brand/app-icon-192.png?v=20261216q",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
-      "src": "/brand/its-maid-logo.png",
+      "src": "/brand/app-icon-512.png?v=20261216q",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/brand/app-icon-192-maskable.png?v=20261216q",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/brand/app-icon-512-maskable.png?v=20261216q",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
