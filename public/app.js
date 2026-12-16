@@ -735,6 +735,32 @@ function certificationTag(u){
     return `<span class="certification-tag${complete?' completed':''}" title="${escapeText(title)}">${escapeText(label)}${u.fCertProg?(u.fVisitaCert?' · realizada':u.fCert?' · enviada':''):''}</span>`;
 }
 
+function compactCertBadge(u){
+    const meta=getUdaScheduleMeta(u);
+    const complete=!!u.fVisitaCert||!!u.fCert;
+    if(!complete&&meta.certReagenda){
+        const tip=['Esperando reagendación de certificación',meta.certMotivo||'',u.fCertProg?('Última fecha: '+u.fCertProg):''].filter(Boolean).join(' · ');
+        return `<span class="certification-tag reagenda" title="${escapeText(tip)}">Por reagendar</span>`;
+    }
+    // Si la certificación ya se realizó o envió, o la obra ya avanzó, no saturar la fila contraída (ya viene en la línea vertical)
+    if(complete||u.estatus!=='Por certificar'||!u.fCertProg)return '';
+    const hTxt=meta.hCertProg?(' '+meta.hCertProg):'';
+    const tip='Certificación programada: '+u.fCertProg+hTxt;
+    return `<span class="certification-tag" title="${escapeText(tip)}">Cert. ${escapeText(formatShort(u.fCertProg)+hTxt)}</span>`;
+}
+
+function compactStatusNote(u, info){
+    const n=String(info?.note||'');
+    if(!n)return '';
+    // Omitir rellenos y duplicados en la vista contraída: el motivo completo y detalles viven en la línea vertical
+    if(n.startsWith('Por reagendar'))return '';
+    if(/sin plazo definido/i.test(n))return '';
+    if(n.startsWith('Esperando banco'))return '';
+    if(n==='Faltan alcances para cotizar')return 'Faltan alcances';
+    if(n==='Falta programar inicio y accesos')return 'Programar inicio';
+    return n;
+}
+
 function computePhases(u) {
     const globalCert = parseInt(document.getElementById('globalSlaCert').value) || 7;
     const globalExec = parseInt(document.getElementById('globalSlaExec').value) || 15;
@@ -1832,19 +1858,25 @@ function renderAll() {
         const docsCount = docFlags.filter(Boolean).length;
         const isDim = ESTATUS_CANCEL.includes(u.estatus);
 
+        const shortNote = compactStatusNote(u, info);
+        const stateStr = DocTools.stateName(u.region) || '';
+        const encFirst = u.encargado ? u.encargado.trim().split(/\s+/)[0] : '';
+        const metaSub = [stateStr, encFirst].filter(Boolean).join(' · ');
+        const badgeHtml = compactCertBadge(u);
+
         leftHtml += `
             <div class="grp${isDim ? ' dim' : ''}">
-                <div class="row${udas[selectedUdaIndex]?.uda===u.uda?' is-selected':''}" data-uda="${escapeText(u.uda)}" role="button" tabindex="0" onclick="openDrawer(${u._idx})">
+                <div class="row${udas[selectedUdaIndex]?.uda===u.uda?' is-selected':''}" data-uda="${escapeText(u.uda)}" role="button" tabindex="0" onclick="openDrawer(${u._idx})" title="${escapeText(u.sucursal)} · ${escapeText(u.uda)}">
                     <button class="tog" onclick="event.stopPropagation(); toggleExpand('${u.uda}')" aria-label="Desplegar fases">
                         <i class="fa-solid ${isExp ? 'fa-chevron-down' : 'fa-chevron-right'}"></i>
                     </button>
                     <div class="name">
-                        <div class="t">${escapeText(u.sucursal)}<small>${escapeText(DocTools.stateName(u.region))}</small></div>
-                        <div class="u">${u.uda}${u.encargado ? ' · ' + u.encargado.split(' ')[0] : ''}</div>${certificationTag(u)}
+                        <div class="t">${escapeText(u.sucursal)}</div>
+                        <div class="u-line">${metaSub ? `<span class="u">${escapeText(metaSub)}</span>` : ''}${badgeHtml}</div>
                     </div>
                     <div class="st ${statusClass(u.estatus)}" title="${escapeText(u.estatus)}${info.note ? ' · ' + info.note : ''}">
                         <div class="l"><i></i><span>${escapeText(u.estatus)}</span></div>
-                        ${info.note ? `<div class="note ${info.tone}">${info.note}</div>` : ''}
+                        ${shortNote ? `<div class="note ${info.tone}">${escapeText(shortNote)}</div>` : ''}
                     </div>
                     <div class="docs" title="Documentos cumplidos: ${docsCount}/6">
                         <div class="ticks">${docFlags.map(f => `<i class="${f ? 'on' : ''}"></i>`).join('')}</div>
@@ -1896,7 +1928,7 @@ function renderAll() {
 
         rightHtml += `
             <div class="grp${isDim ? ' dim' : ''}">
-                <div class="g-row${udas[selectedUdaIndex]?.uda===u.uda?' is-selected':''}" data-uda="${escapeText(u.uda)}">${barHtml}${visitDots(u, 19, 7, totalWidth)}</div>
+                <div class="g-row${udas[selectedUdaIndex]?.uda===u.uda?' is-selected':''}" data-uda="${escapeText(u.uda)}">${barHtml}${visitDots(u, 15, 6.5, totalWidth)}</div>
                 ${isExp ? info.phases.map(p => {
                     if (!p.start) return `<div class="g-sub"></div>`;
                     const rS = Math.floor((p.start - GANTT_START) / 86400000) * dayWidth;
@@ -2092,24 +2124,35 @@ function toggleAlcances() {
 // ---- Panel lateral acoplado de Línea de Tiempo Cronológica (siempre visible en PC por defecto) ----
 let drawerTimelineCollapsed = false;
 
+let mobTimelineOpen = true;
+
 function syncDrawerTimelineLayout() {
     const drawer = document.getElementById('drawer');
     const panel = document.getElementById('uda-timeline-panel');
+    const mobBox = document.getElementById('mob-uda-timeline');
     const btn = document.getElementById('btn-drawer-timeline');
     if (!drawer || !panel) return;
     const isPhotoViewerOpen = drawer.classList.contains('has-photo-viewer');
     const isDesktop = window.innerWidth > 960;
-    const shouldShow = selectedUdaIndex !== null && !isPhotoViewerOpen && (isDesktop ? !drawerTimelineCollapsed : drawerTimelineCollapsed === 'mobile-open');
-    panel.classList.toggle('hidden', !shouldShow);
-    drawer.classList.toggle('has-timeline', shouldShow);
-    if (btn) btn.setAttribute('aria-pressed', String(shouldShow));
+    const shouldShowSide = selectedUdaIndex !== null && !isPhotoViewerOpen && isDesktop && !drawerTimelineCollapsed;
+    panel.classList.toggle('hidden', !shouldShowSide);
+    drawer.classList.toggle('has-timeline', shouldShowSide);
+
+    if (mobBox) {
+        const showMobStrip = selectedUdaIndex !== null && !isDesktop;
+        mobBox.classList.toggle('hidden', !showMobStrip);
+        mobBox.classList.toggle('is-open', mobTimelineOpen);
+    }
+    if (btn) btn.setAttribute('aria-pressed', String(isDesktop ? shouldShowSide : mobTimelineOpen));
 }
 
 function toggleDrawerTimeline() {
     if (window.innerWidth > 960) {
         drawerTimelineCollapsed = !drawerTimelineCollapsed;
     } else {
-        drawerTimelineCollapsed = (drawerTimelineCollapsed === 'mobile-open') ? false : 'mobile-open';
+        mobTimelineOpen = !mobTimelineOpen;
+        const mobBox = document.getElementById('mob-uda-timeline');
+        if (mobBox && mobTimelineOpen) mobBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
     syncDrawerTimelineLayout();
 }
@@ -2216,12 +2259,18 @@ function renderDrawerTimeline(u) {
 
     items.sort((a, b) => a.sort.localeCompare(b.sort));
 
+    const mobListEl = document.getElementById('mob-uda-tl-list');
+    const mobCntEl = document.getElementById('mob-uda-tl-count');
+    if (mobCntEl) mobCntEl.textContent = items.length ? `${items.length} hitos` : 'Sin hitos';
+
     if (!items.length) {
-        listEl.innerHTML = '<div class="uda-tl-empty">Sin fechas registradas aún.</div>';
+        const emptyHtml = '<div class="uda-tl-empty">Sin fechas registradas aún.</div>';
+        listEl.innerHTML = emptyHtml;
+        if (mobListEl) mobListEl.innerHTML = emptyHtml;
         return;
     }
 
-    listEl.innerHTML = items.map(it => `
+    const rowsMarkup = items.map(it => `
         <div class="uda-tl-row tone-${it.tone}">
             <span class="uda-tl-dot" aria-hidden="true"></span>
             <div class="uda-tl-info">
@@ -2231,6 +2280,8 @@ function renderDrawerTimeline(u) {
             <span class="uda-tl-date">${escapeText(it.dateText || formatShort(it.date))}</span>
         </div>
     `).join('');
+    listEl.innerHTML = rowsMarkup;
+    if (mobListEl) mobListEl.innerHTML = rowsMarkup;
 }
 window.toggleDrawerTimeline = toggleDrawerTimeline;
 window.renderDrawerTimeline = renderDrawerTimeline;

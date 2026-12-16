@@ -33,7 +33,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/app.css?v=20261216f">
-<link rel="stylesheet" href="/enterprise.css?v=20261216h">
+<link rel="stylesheet" href="/enterprise.css?v=20261216k">
 <meta name="robots" content="noindex,nofollow">
 </head>
 <body>
@@ -1111,6 +1111,17 @@
 
       <!-- 1. DETALLE -->
       <div id="tab-fechas" class="d-pane">
+        <section id="mob-uda-timeline" class="mob-uda-tl hidden is-open" aria-label="Resumen cronológico móvil">
+          <button type="button" class="mob-uda-tl-bar" onclick="toggleDrawerTimeline()">
+            <div class="mob-uda-tl-title">
+              <span class="mob-uda-tl-kicker">Resumen cronológico</span>
+              <strong id="mob-uda-tl-count">0 hitos</strong>
+            </div>
+            <i class="fa-solid fa-chevron-down mob-uda-tl-chev"></i>
+          </button>
+          <div id="mob-uda-tl-list" class="uda-tl-list mob-uda-tl-body"></div>
+        </section>
+
         <section class="sec d-card" id="work-situation">
           <div class="d-sec-head"><span class="d-step">01</span><h3>Situación de la obra</h3></div>
           <div class="f" style="margin-bottom:12px"><label for="edit-sucursal">Sucursal</label><input type="text" id="edit-sucursal" maxlength="300" required></div>
@@ -1822,7 +1833,7 @@
 </div>
 <script src="/vendor/purify.min.js" defer></script>
 <script src="/sanitize.js?v=20261216i" defer></script>
-<script src="/app.js?v=20261216h" defer></script>
+<script src="/app.js?v=20261216k" defer></script>
 <script src="/cloud.js?v=20261216f" defer></script>
 <script src="/permissions-ui.js?v=20261216f" defer></script>
 <script src="/documents.js" defer></script>
