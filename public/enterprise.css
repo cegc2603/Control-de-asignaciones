@@ -2886,3 +2886,120 @@ body.gantt-zen #view-gantt .bar { padding: 7px 20px !important; }
   color: #64748B;
   letter-spacing: 0.02em;
 }
+
+
+/* ============================================================================
+   v12 — PIE COMPACTO Y ALINEADO EN ACTIVAS MÓVIL (TARJETAS + BARRAS GANTT)
+   - Elimina el doble espacio blanco inferior (64px extra sobre .view-pane que ya
+     reserva la altura del Bottom Tab Bar)
+   - Quita la barra gris gruesa de scrollbar en .legend-items
+   - Anula el max-width:100px heredado en .foot-right .money para que "Venta
+     acumulada c/IVA $2,453,987" nunca se apile en 4 renglones
+   - Organiza los controles inferiores con botones limpios en 1 línea
+   ============================================================================ */
+@media (max-width: 820px) {
+  #view-gantt .foot {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 6px !important;
+    padding: 8px 10px 9px !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: #F4F7FC !important;
+    border-top: 1px solid #CBD6E6 !important;
+  }
+
+  #view-gantt .foot .legend-items {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 12px !important;
+    overflow-x: auto !important;
+    scrollbar-width: none !important;
+    -ms-overflow-style: none;
+    padding: 0 0 2px !important;
+    font-size: 10.5px !important;
+    color: #475569 !important;
+  }
+  #view-gantt .foot .legend-items::-webkit-scrollbar {
+    display: none !important;
+    height: 0 !important;
+  }
+  #view-gantt .foot .legend-items > span {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+
+  #view-gantt .foot .foot-right {
+    width: 100% !important;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 6px !important;
+  }
+
+  #view-gantt .foot .foot-right .money {
+    max-width: none !important;
+    width: auto !important;
+    flex: 0 1 auto !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+    padding: 6px 10px !important;
+    border-radius: 6px !important;
+    font-size: 11px !important;
+    line-height: 1.1 !important;
+    white-space: nowrap !important;
+  }
+  #view-gantt .foot .foot-right .money b {
+    display: inline !important;
+    margin: 0 !important;
+    font-size: 12px !important;
+    font-weight: 800 !important;
+  }
+
+  #view-gantt .foot .foot-right button {
+    min-height: 30px !important;
+    height: 30px !important;
+    padding: 0 8px !important;
+    border: 1px solid #CBD6E6 !important;
+    border-radius: 6px !important;
+    background: #FFFFFF !important;
+    color: #0A2246 !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    line-height: 1 !important;
+    white-space: nowrap !important;
+    text-decoration: none !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-shrink: 0;
+  }
+  #view-gantt .foot .foot-right button:active {
+    background: #EFF6FF !important;
+    border-color: #93C5FD !important;
+  }
+
+  /* En pantallas muy angostas (<= 410px) en modo Barras Gantt: 2 filas súper compactas y simétricas */
+  @media (max-width: 410px) {
+    #view-gantt[data-mob-mode="chart"] .foot .foot-right {
+      display: grid !important;
+      grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+      gap: 5px !important;
+    }
+    #view-gantt[data-mob-mode="chart"] .foot .foot-right .money {
+      grid-column: 1 / -1 !important;
+      justify-content: space-between !important;
+      width: 100% !important;
+    }
+    #view-gantt[data-mob-mode="chart"] .foot .foot-right button {
+      width: 100% !important;
+      padding: 0 4px !important;
+    }
+  }
+}
