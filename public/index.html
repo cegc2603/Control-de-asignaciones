@@ -33,7 +33,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/app.css?v=20261216f">
-<link rel="stylesheet" href="/enterprise.css?v=20261216g">
+<link rel="stylesheet" href="/enterprise.css?v=20261216h">
 <meta name="robots" content="noindex,nofollow">
 </head>
 <body>
@@ -99,25 +99,25 @@
 
     <nav class="main-nav" aria-label="Navegación principal">
       <div class="ent-nav-section" aria-hidden="true">Operación</div>
-      <button class="nav-tab active" onclick="switchMainView('gantt')" id="nav-gantt" title="Cronograma Gantt">
-        <i class="fa-solid fa-bars-staggered"></i>
-        <span class="nav-lbl-full">Cronograma Gantt</span>
-        <span class="nav-lbl-mob">Gantt</span>
-        <span class="cnt" id="cnt-gantt">0</span>
-      </button>
-      <button class="nav-tab" onclick="switchMainView('calendario')" id="nav-calendario" title="Calendario Ejecutivo">
+      <button class="nav-tab" onclick="switchMainView('calendario')" id="nav-calendario" title="Calendario">
         <i class="fa-solid fa-calendar-days"></i>
         <span class="nav-lbl-full">Calendario</span>
         <span class="nav-lbl-mob">Calendario</span>
         <span class="cnt" id="cnt-cal">0</span>
       </button>
-      <button class="nav-tab" onclick="switchMainView('completadas')" id="nav-completadas" title="Completadas y Cobranza">
+      <button class="nav-tab active" onclick="switchMainView('gantt')" id="nav-gantt" title="Activas">
+        <i class="fa-solid fa-bars-staggered"></i>
+        <span class="nav-lbl-full">Activas</span>
+        <span class="nav-lbl-mob">Activas</span>
+        <span class="cnt" id="cnt-gantt">0</span>
+      </button>
+      <button class="nav-tab" onclick="switchMainView('completadas')" id="nav-completadas" title="Completadas">
         <i class="fa-solid fa-check-circle"></i>
-        <span class="nav-lbl-full">Completadas &amp; Cobro</span>
-        <span class="nav-lbl-mob">Cobro</span>
+        <span class="nav-lbl-full">Completadas</span>
+        <span class="nav-lbl-mob">Complet.</span>
         <span class="cnt" id="cnt-comp">0</span>
       </button>
-      <button class="nav-tab" onclick="switchMainView('canceladas')" id="nav-canceladas" title="Canceladas y Desestimadas">
+      <button class="nav-tab" onclick="switchMainView('canceladas')" id="nav-canceladas" title="Canceladas">
         <i class="fa-solid fa-ban"></i>
         <span class="nav-lbl-full">Canceladas</span>
         <span class="nav-lbl-mob">Cancel.</span>
@@ -173,7 +173,7 @@
         <div class="ent-breadcrumb">
           <span class="ent-bc-root">Control de asignaciones</span>
           <span class="ent-bc-sep" aria-hidden="true">/</span>
-          <h1 id="ent-view-title">Cronograma Gantt</h1>
+          <h1 id="ent-view-title">Activas</h1>
         </div>
         <span class="contract">Contrato 3026000133</span>
       </div>
@@ -368,22 +368,27 @@
     </div>
   </div>
 
-  <!-- VISTA COMPLETADAS & SEGUIMIENTO DE PAGO -->
+  <!-- VISTA COMPLETADAS -->
   <div id="view-completadas" class="view-pane hidden">
     <div class="page-wrap">
       <div class="page-card">
         <div class="page-head">
-          <div>
-            <h2>Obras completadas y cobranza</h2>
+          <div class="page-head-left">
+            <h2>Completadas</h2>
+            <div class="tabs-f comp-sub-tabs" id="comp-filter-tabs"></div>
           </div>
           <div class="kpi-strip">
+            <div class="seg" role="group" aria-label="Modo de visualización de completadas">
+              <button type="button" id="btn-comp-mode-resumen" class="on" onclick="setCompletadasMode('resumen')">Resumen</button>
+              <button type="button" id="btn-comp-mode-gantt" onclick="setCompletadasMode('gantt')">Gantt</button>
+            </div>
             <span>Completadas:<b id="comp-kpi-count">0</b></span>
             <span>Venta con IVA:<b id="comp-kpi-venta">$0</b></span>
             <span>Gasto real:<b id="comp-kpi-gasto" style="color:var(--red)">$0</b></span>
             <span>Utilidad con IVA:<b id="comp-kpi-util" style="color:var(--green)">$0</b></span>
           </div>
         </div>
-        <div class="tbl-scroll">
+        <div id="comp-resumen-wrap" class="tbl-scroll">
           <table class="tbl">
             <thead>
               <tr>
@@ -394,7 +399,6 @@
                 <th>Proveedor</th>
                 <th>Fin de Obra</th>
                 <th>Expediente</th>
-                <th>Estatus de Cobro</th>
                 <th>Factura</th>
                 <th>Fecha Pago / Est.</th>
                 <th>Venta sin IVA</th>
@@ -406,6 +410,7 @@
             <tbody id="tbody-completadas"></tbody>
           </table>
         </div>
+        <div id="comp-gantt-wrap" class="mini-gantt-wrap hidden"></div>
       </div>
     </div>
   </div>
@@ -416,14 +421,18 @@
       <div class="page-card">
         <div class="page-head">
           <div>
-            <h2>Asignaciones canceladas y desestimadas</h2>
+            <h2>Canceladas</h2>
           </div>
           <div class="kpi-strip">
-            <span>Total canceladas/desestimadas:<b id="canc-kpi-count">0</b></span>
-            <span>Gastos incurridos en canceladas:<b id="canc-kpi-gasto" style="color:var(--red)">$0</b></span>
+            <div class="seg" role="group" aria-label="Modo de visualización de canceladas">
+              <button type="button" id="btn-canc-mode-resumen" class="on" onclick="setCanceladasMode('resumen')">Resumen</button>
+              <button type="button" id="btn-canc-mode-gantt" onclick="setCanceladasMode('gantt')">Gantt</button>
+            </div>
+            <span>Total:<b id="canc-kpi-count">0</b></span>
+            <span>Gastos incurridos:<b id="canc-kpi-gasto" style="color:var(--red)">$0</b></span>
           </div>
         </div>
-        <div class="tbl-scroll">
+        <div id="canc-resumen-wrap" class="tbl-scroll">
           <table class="tbl">
             <thead>
               <tr>
@@ -442,6 +451,7 @@
             <tbody id="tbody-canceladas"></tbody>
           </table>
         </div>
+        <div id="canc-gantt-wrap" class="mini-gantt-wrap hidden"></div>
       </div>
     </div>
   </div>
@@ -1057,6 +1067,20 @@
         </div>
       </footer>
     </section>
+    <!-- LÍNEA DE TIEMPO CRONOLÓGICA ACOPLADA A LA IZQUIERDA (ABIERTA POR DEFECTO EN PC) -->
+    <section id="uda-timeline-panel" class="uda-tl-panel hidden" aria-label="Resumen cronológico de la UDA">
+      <header class="uda-tl-head">
+        <div>
+          <span class="uda-tl-kicker">Resumen cronológico</span>
+          <strong id="uda-tl-title">Línea de tiempo</strong>
+        </div>
+        <button type="button" class="uda-tl-close" onclick="toggleDrawerTimeline()" title="Ocultar línea de tiempo" aria-label="Ocultar línea de tiempo">
+          <i class="fa-solid fa-chevron-right"></i>
+        </button>
+      </header>
+      <div id="uda-tl-list" class="uda-tl-list"></div>
+    </section>
+
     <div class="d-head">
       <div class="d-head-main">
         <div class="d-line">
@@ -1067,7 +1091,12 @@
         <h2 id="drawer-sucursal"></h2>
         <p id="drawer-desc"></p>
       </div>
-      <button class="x" onclick="closeDrawer()" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+      <div class="d-head-actions">
+        <button type="button" id="btn-drawer-timeline" class="d-tl-toggle" onclick="toggleDrawerTimeline()" title="Mostrar u ocultar línea de tiempo" aria-pressed="true">
+          <i class="fa-solid fa-sidebar-toggle"></i>
+        </button>
+        <button class="x" onclick="closeDrawer()" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+      </div>
     </div>
 
     <div class="tabs" role="tablist">
@@ -1515,7 +1544,7 @@
               </select>
             </div>
           </div>
-          <div class="f" style="margin-top:14px">
+          <div class="f" id="mail-areas-wrap" style="margin-top:14px">
             <label>Áreas de ingreso y horario</label>
             <div class="chk-row">
               <label class="chk"><input type="checkbox" id="area-ventanillas" checked onchange="generateEmailPreview()"><span>Ventanillas</span></label>
@@ -1793,7 +1822,7 @@
 </div>
 <script src="/vendor/purify.min.js" defer></script>
 <script src="/sanitize.js" defer></script>
-<script src="/app.js?v=20261216g" defer></script>
+<script src="/app.js?v=20261216h" defer></script>
 <script src="/cloud.js?v=20261216f" defer></script>
 <script src="/permissions-ui.js?v=20261216f" defer></script>
 <script src="/documents.js" defer></script>
@@ -1806,6 +1835,6 @@
 <script src="/mini-zip.js?v=20261215f" defer></script>
 <script src="/fotos-ia.js?v=20261215r" defer></script>
 <script src="/manto.js?v=20261216f" defer></script>
-<script src="/enterprise-ui.js?v=20261216f" defer></script>
+<script src="/enterprise-ui.js?v=20261216h" defer></script>
 </body>
 </html>

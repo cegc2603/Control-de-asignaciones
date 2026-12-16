@@ -157,11 +157,113 @@ function switchMainView(view) {
     else if (view === 'manto' && typeof initMantoView === 'function') initMantoView();
 }
 
+let compSubFilter = 'ALL'; // 'ALL' | 'COBRO' | 'PAGADA'
+let compViewMode = 'resumen'; // 'resumen' | 'gantt'
+let cancViewMode = 'resumen'; // 'resumen' | 'gantt'
+
+function setCompletadasFilter(f) {
+    compSubFilter = f;
+    renderCompletadasView();
+}
+
+function setCompletadasMode(mode) {
+    compViewMode = mode === 'gantt' ? 'gantt' : 'resumen';
+    document.getElementById('btn-comp-mode-resumen')?.classList.toggle('on', compViewMode === 'resumen');
+    document.getElementById('btn-comp-mode-gantt')?.classList.toggle('on', compViewMode === 'gantt');
+    document.getElementById('comp-resumen-wrap')?.classList.toggle('hidden', compViewMode !== 'resumen');
+    document.getElementById('comp-gantt-wrap')?.classList.toggle('hidden', compViewMode !== 'gantt');
+    renderCompletadasView();
+}
+
+function setCanceladasMode(mode) {
+    cancViewMode = mode === 'gantt' ? 'gantt' : 'resumen';
+    document.getElementById('btn-canc-mode-resumen')?.classList.toggle('on', cancViewMode === 'resumen');
+    document.getElementById('btn-canc-mode-gantt')?.classList.toggle('on', cancViewMode === 'gantt');
+    document.getElementById('canc-resumen-wrap')?.classList.toggle('hidden', cancViewMode !== 'resumen');
+    document.getElementById('canc-gantt-wrap')?.classList.toggle('hidden', cancViewMode !== 'gantt');
+    renderCanceladasView();
+}
+
+function renderMiniGanttInto(containerId, list, isCancelledList) {
+    const host = document.getElementById(containerId);
+    if (!host) return;
+    if (!list.length) {
+        host.innerHTML = '<div class="empty">No hay asignaciones para mostrar en el cronograma.</div>';
+        return;
+    }
+    let minD = null, maxD = null;
+    const items = list.map(u => {
+        const info = computePhases(u);
+        if (!minD || info.overallStart < minD) minD = info.overallStart;
+        if (!maxD || info.overallEnd > maxD) maxD = info.overallEnd;
+        return { u, info };
+    });
+    const s0 = addDays(minD || TODAY, -3);
+    const e0 = addDays(maxD || TODAY, 10);
+    const totalDays = Math.max(14, Math.ceil((e0 - s0) / 86400000));
+
+    // Month header ticks
+    let monthsHtml = '';
+    let cur = new Date(s0);
+    for (let i = 0; i < totalDays; i++) {
+        if (cur.getDate() === 1 || i === 0) {
+            const pct = (i / totalDays) * 100;
+            const lbl = capitalize(cur.toLocaleDateString('es-MX', { month: 'short', year: '2-digit' }).replace(/\./g, ''));
+            monthsHtml += `<span class="mg-mo" style="left:${pct.toFixed(2)}%">${lbl}</span>`;
+        }
+        cur.setDate(cur.getDate() + 1);
+    }
+
+    const rowsHtml = items.map(({ u, info }) => {
+        const startPct = Math.max(0, Math.min(98, ((info.overallStart - s0) / 86400000 / totalDays) * 100));
+        const durDays = Math.max(3, Math.ceil((info.overallEnd - info.overallStart) / 86400000));
+        const widthPct = Math.max(2.5, Math.min(100 - startPct, (durDays / totalDays) * 100));
+        const barCls = isCancelledList ? 'm-cancel' : (u.estatus === 'Pagada' || u.fPago ? 'm-done' : 'm-work');
+        const dateTxt = `${formatShort(u.fAsig)} – ${fmtD(info.overallEnd)}`;
+        return `
+            <div class="mg-row" onclick="openDrawerByUda('${u.uda}')" role="button" tabindex="0">
+                <div class="mg-left">
+                    <div class="mg-suc">${escapeText(u.sucursal)} <small>${escapeText(DocTools.stateName(u.region))}</small></div>
+                    <div class="mg-meta">${escapeText(u.uda)} · <span class="${statusClass(u.estatus)}">${escapeText(u.estatus)}</span></div>
+                </div>
+                <div class="mg-track">
+                    <div class="bar-m ${barCls}" style="left:${startPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%" title="${escapeText(u.sucursal)} · ${dateTxt}">
+                        <span class="bt">${escapeText(u.desc)}</span>
+                        <span class="bd">${dateTxt}</span>
+                    </div>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    host.innerHTML = `
+        <div class="mg-head">
+            <div class="mg-head-left">Asignación</div>
+            <div class="mg-head-track">${monthsHtml}</div>
+        </div>
+        <div class="mg-body">${rowsHtml}</div>
+    `;
+}
+
 function renderCompletadasView() {
-    const comp = udas.filter(u => ['Completado', 'Completada', 'Pagada', 'Por cobrar'].includes(u.estatus));
+    const allComp = udas.filter(u => ['Completado', 'Completada', 'Pagada', 'Por cobrar'].includes(u.estatus));
+    const isPaid = u => u.estatus === 'Pagada' || !!u.fPago;
+    const cntPag = allComp.filter(isPaid).length;
+    const cntCob = allComp.length - cntPag;
+
+    const tabsEl = document.getElementById('comp-filter-tabs');
+    if (tabsEl) {
+        tabsEl.innerHTML = [
+            ['ALL', 'Todas', allComp.length],
+            ['COBRO', 'Por cobrar', cntCob],
+            ['PAGADA', 'Pagadas', cntPag]
+        ].map(([k, lbl, n]) => `<button type="button" class="${compSubFilter === k ? 'on' : ''}" onclick="setCompletadasFilter('${k}')">${lbl}<b>${n}</b></button>`).join('');
+    }
+
+    const comp = allComp.filter(u => compSubFilter === 'ALL' ? true : (compSubFilter === 'PAGADA' ? isPaid(u) : !isPaid(u)));
     document.getElementById('comp-kpi-count').textContent = comp.length;
     let vTotIva = 0, gTot = 0;
-    
+
     document.getElementById('tbody-completadas').innerHTML = comp.map(u => {
         const uG = gastos.filter(g => g.uda === u.uda).reduce((a,b) => a + (parseFloat(b.monto) || 0), 0);
         const ventaNet = parseFloat(u.venta) || 0;
@@ -170,7 +272,7 @@ function renderCompletadasView() {
         vTotIva += ventaIva;
         gTot += uG;
         const docsCount = [u.accesos, u.cert, u.caratula, u.actaIni, u.actaEnt, u.ppt].filter(Boolean).length;
-        
+
         return `
             <tr onclick="openDrawerByUda('${u.uda}')">
                 <td><b>${u.uda}</b></td>
@@ -180,7 +282,6 @@ function renderCompletadasView() {
                 <td>${escapeText(u.prov || '---')}</td>
                 <td>${u.fFin ? formatShort(u.fFin) : '---'}</td>
                 <td><span class="pill ${docsCount===6?'pill-green':'pill-amber'}">${docsCount}/6 docs</span></td>
-                <td><span class="pill ${u.fPago?'pill-green':(u.fFact?'pill-blue':'pill-amber')}">${u.fPago?'Pagada':(u.fFact?'Facturada':'Por facturar')}</span></td>
                 <td>${u.fFact ? formatShort(u.fFact) : '---'}</td>
                 <td>${u.fPago ? formatShort(u.fPago) : 'Pendiente (120d)'}</td>
                 <td>$${ventaNet.toLocaleString('es-MX', {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
@@ -197,6 +298,8 @@ function renderCompletadasView() {
     const utilEl = document.getElementById('comp-kpi-util');
     utilEl.textContent = '$' + utilTotIva.toLocaleString('es-MX', {maximumFractionDigits:0});
     utilEl.style.color = utilTotIva >= 0 ? 'var(--green)' : 'var(--red)';
+
+    if (compViewMode === 'gantt') renderMiniGanttInto('comp-gantt-wrap', comp, false);
 }
 
 function openDrawerByUda(code) {
@@ -229,6 +332,7 @@ function renderCanceladasView() {
     }).join('');
 
     document.getElementById('canc-kpi-gasto').textContent = '$' + gCanc.toLocaleString('es-MX', {maximumFractionDigits:0});
+    if (cancViewMode === 'gantt') renderMiniGanttInto('canc-gantt-wrap', canc, true);
 }
 
 function reactivarUda(code) {
@@ -812,8 +916,6 @@ function computePhases(u) {
 const FILTER_GROUPS = {
     TRAMITE: ['Por certificar', 'Esperando VoBo', 'Por programar'],
     OBRA: ['En obra', 'En cierre'],
-    COBRO: ['Por cobrar'],
-    PAGADA: ['Pagada'],
     PAUSA: ['En pausa']
 };
 
@@ -821,8 +923,6 @@ const FILTERS = [
     ['ALL', 'Todas'],
     ['TRAMITE', 'En trámite'],
     ['OBRA', 'En obra'],
-    ['COBRO', 'Por cobrar'],
-    ['PAGADA', 'Pagadas'],
     ['PAUSA', 'En pausa']
 ];
 
@@ -830,8 +930,16 @@ function isCancelledStatus(st) {
     return ['Cancelado', 'Cancelada', 'Desestimado', 'Desestimada'].includes(st);
 }
 
+function isCompletedStatus(st) {
+    return ['Completado', 'Completada', 'Por cobrar', 'Pagada'].includes(st);
+}
+
+function isActiveStatus(st) {
+    return !isCancelledStatus(st) && !isCompletedStatus(st);
+}
+
 function matchesFilter(u, key) {
-    if (isCancelledStatus(u.estatus)) return false;
+    if (!isActiveStatus(u.estatus)) return false;
     if (key === 'ALL') return true;
     return (FILTER_GROUPS[key] || []).includes(u.estatus);
 }
@@ -869,7 +977,7 @@ function getFilteredUdas() {
     const sortBy = document.getElementById('sortOrder')?.value || 'RECENT';
 
     const list = udas.map((u, idx) => ({ ...u, _idx: idx })).filter(u => {
-        if (isCancelledStatus(u.estatus)) return false;
+        if (!isActiveStatus(u.estatus)) return false;
         if (q && !(u.uda.toLowerCase().includes(q) || u.sucursal.toLowerCase().includes(q) || String(u.cr).toLowerCase().includes(q) || (u.os || '').toLowerCase().includes(q) || (u.direccion || '').toLowerCase().includes(q) || u.desc.toLowerCase().includes(q) || (u.encargado || '').toLowerCase().includes(q) || (u.prov || '').toLowerCase().includes(q))) {
             return false;
         }
@@ -909,7 +1017,7 @@ function renderTabs() {
         const check = (active && key !== 'ALL' && multiCount > 0) ? '✓ ' : '';
         return `<button class="${active ? 'on' : ''}" aria-pressed="${active}" title="${key === 'ALL' ? 'Mostrar todas las asignaciones' : 'Clic para sumar o quitar este filtro'}" onclick="setFilter('${key}')">${check}${label}<b>${n}</b></button>`;
     }).join('');
-    const montoVentaIva = udas.filter(u => !isCancelledStatus(u.estatus)).reduce((acc, u) => acc + grossSale(u.venta || 0), 0);
+    const montoVentaIva = udas.filter(u => isActiveStatus(u.estatus)).reduce((acc, u) => acc + grossSale(u.venta || 0), 0);
     document.getElementById('money-total').textContent = '$' + montoVentaIva.toLocaleString('es-MX', { maximumFractionDigits: 0 });
 }
 
@@ -1980,6 +2088,157 @@ function toggleAlcances() {
     document.getElementById('wrap-cot').classList.toggle('hidden', !on);
 }
 
+
+// ---- Panel lateral acoplado de Línea de Tiempo Cronológica (siempre visible en PC por defecto) ----
+let drawerTimelineCollapsed = false;
+
+function syncDrawerTimelineLayout() {
+    const drawer = document.getElementById('drawer');
+    const panel = document.getElementById('uda-timeline-panel');
+    const btn = document.getElementById('btn-drawer-timeline');
+    if (!drawer || !panel) return;
+    const isPhotoViewerOpen = drawer.classList.contains('has-photo-viewer');
+    const isDesktop = window.innerWidth > 960;
+    const shouldShow = selectedUdaIndex !== null && !isPhotoViewerOpen && (isDesktop ? !drawerTimelineCollapsed : drawerTimelineCollapsed === 'mobile-open');
+    panel.classList.toggle('hidden', !shouldShow);
+    drawer.classList.toggle('has-timeline', shouldShow);
+    if (btn) btn.setAttribute('aria-pressed', String(shouldShow));
+}
+
+function toggleDrawerTimeline() {
+    if (window.innerWidth > 960) {
+        drawerTimelineCollapsed = !drawerTimelineCollapsed;
+    } else {
+        drawerTimelineCollapsed = (drawerTimelineCollapsed === 'mobile-open') ? false : 'mobile-open';
+    }
+    syncDrawerTimelineLayout();
+}
+
+function renderDrawerTimeline(u) {
+    const listEl = document.getElementById('uda-tl-list');
+    const titleEl = document.getElementById('uda-tl-title');
+    if (!listEl || !u) return;
+    if (titleEl) titleEl.textContent = u.sucursal || u.uda;
+
+    const sMeta = getUdaScheduleMeta(u);
+    const realVis = parseRealVisitas(u);
+    const items = [];
+    const todayISO = formatDateISO(TODAY);
+
+    const fmtT = hhmm => {
+        if (!hhmm || !/^\d{2}:\d{2}$/.test(hhmm)) return '';
+        const [hh, mm] = hhmm.split(':');
+        let h = parseInt(hh, 10);
+        const ap = h >= 12 ? 'p.m.' : 'a.m.';
+        h = h % 12 || 12;
+        return `${h}:${mm} ${ap}`;
+    };
+
+    if (u.fAsig) items.push({ date: u.fAsig, sort: u.fAsig + ' 00:00', label: 'Llegada del correo', sub: '', tone: 'done' });
+
+    if (sMeta.certReagenda && !u.fVisitaCert && !u.fCert) {
+        items.push({
+            date: u.fCertProg || todayISO,
+            sort: (u.fCertProg || todayISO) + ' 08:00',
+            label: 'Esperando reagendación',
+            sub: sMeta.certMotivo || 'Certificación por reagendar',
+            tone: 'warn',
+            dateText: 'Por reagendar'
+        });
+    } else if (u.fCertProg) {
+        const certDone = !!u.fVisitaCert || !!u.fCert;
+        const late = !certDone && u.fCertProg < todayISO;
+        items.push({
+            date: u.fCertProg,
+            sort: u.fCertProg + ' ' + (sMeta.hCertProg || '09:00'),
+            label: 'Certificación programada',
+            sub: fmtT(sMeta.hCertProg),
+            tone: certDone ? 'done' : (late ? 'late' : 'active')
+        });
+    }
+
+    if (u.fVisitaCert) items.push({ date: u.fVisitaCert, sort: u.fVisitaCert + ' 10:00', label: 'Visita realizada', sub: '', tone: 'done' });
+    if (u.fCert) items.push({ date: u.fCert, sort: u.fCert + ' 12:00', label: 'Certificación enviada', sub: '', tone: 'done' });
+    if (u.alcancesPend) {
+        items.push({
+            date: u.fCot || '',
+            sort: (u.fCot || '9999-12-01') + ' 13:00',
+            label: u.fCot ? 'Cotización enviada' : 'Faltan alcances para cotizar',
+            sub: '',
+            tone: u.fCot ? 'done' : 'warn',
+            dateText: u.fCot ? formatShort(u.fCot) : 'Pendiente'
+        });
+    }
+
+    realVis.forEach(v => {
+        items.push({
+            date: v.f,
+            sort: v.f + ' ' + (v.h || '11:00'),
+            label: v.n || 'Visita a sucursal',
+            sub: fmtT(v.h),
+            tone: v.f <= todayISO ? 'done' : 'active'
+        });
+    });
+
+    if (u.fIni) {
+        items.push({
+            date: u.fIni,
+            sort: u.fIni + ' ' + (sMeta.hIni || '08:00'),
+            label: 'Inicio de obra',
+            sub: fmtT(sMeta.hIni),
+            tone: u.fIni <= todayISO ? 'done' : 'active'
+        });
+    }
+
+    if (u.fLim && !u.fFin) {
+        items.push({
+            date: u.fLim,
+            sort: u.fLim + ' 18:00',
+            label: 'Límite compromiso',
+            sub: '',
+            tone: u.fLim < todayISO ? 'late' : 'warn'
+        });
+    }
+
+    if (u.fFin) items.push({ date: u.fFin, sort: u.fFin + ' 17:00', label: 'Obra terminada', sub: '', tone: 'done' });
+
+    if (u.fFact) {
+        items.push({ date: u.fFact, sort: u.fFact + ' 18:00', label: 'Factura', sub: '', tone: 'done' });
+    } else if (u.fFin || isCompletedStatus(u.estatus)) {
+        items.push({ date: '', sort: '9999-12-20 00:00', label: 'Factura', sub: '', tone: 'warn', dateText: 'Pendiente' });
+    }
+
+    if (u.fPago) {
+        items.push({ date: u.fPago, sort: u.fPago + ' 19:00', label: 'Pago recibido', sub: '', tone: 'done' });
+    } else if (u.fFact) {
+        items.push({ date: '', sort: '9999-12-25 00:00', label: 'Pago', sub: '', tone: 'warn', dateText: 'Pendiente' });
+    }
+
+    items.sort((a, b) => a.sort.localeCompare(b.sort));
+
+    if (!items.length) {
+        listEl.innerHTML = '<div class="uda-tl-empty">Sin fechas registradas aún.</div>';
+        return;
+    }
+
+    listEl.innerHTML = items.map(it => `
+        <div class="uda-tl-row tone-${it.tone}">
+            <span class="uda-tl-dot" aria-hidden="true"></span>
+            <div class="uda-tl-info">
+                <strong>${escapeText(it.label)}</strong>
+                ${it.sub ? `<small>${escapeText(it.sub)}</small>` : ''}
+            </div>
+            <span class="uda-tl-date">${escapeText(it.dateText || formatShort(it.date))}</span>
+        </div>
+    `).join('');
+}
+window.toggleDrawerTimeline = toggleDrawerTimeline;
+window.renderDrawerTimeline = renderDrawerTimeline;
+window.syncDrawerTimelineLayout = syncDrawerTimelineLayout;
+window.setCompletadasFilter = setCompletadasFilter;
+window.setCompletadasMode = setCompletadasMode;
+window.setCanceladasMode = setCanceladasMode;
+
 function openDrawer(idx) {
     selectedUdaIndex = idx;
     const u = udas[idx];
@@ -2063,15 +2322,18 @@ function openDrawer(idx) {
     switchDrawerTab('tab-fechas');
     recalcDatesInDrawer();
     generateEmailPreview();
+    renderDrawerTimeline(u);
     document.getElementById('drawer').classList.add('open');
     document.getElementById('scrim').classList.add('on');
+    syncDrawerTimelineLayout();
     requestAnimationFrame(()=>{if(udas[selectedUdaIndex]?.uda===u.uda)centerCalendarOnUda(u.uda);});
 }
 
 function closeDrawer() {
     if (typeof closeFiaPhotoViewer === 'function') closeFiaPhotoViewer();
     for(const row of document.querySelectorAll('.is-selected[data-uda]'))row.classList.remove('is-selected');
-    document.getElementById('drawer').classList.remove('open');
+    document.getElementById('drawer').classList.remove('open', 'has-timeline');
+    document.getElementById('uda-timeline-panel')?.classList.add('hidden');
     document.getElementById('scrim').classList.remove('on');
     selectedUdaIndex = null;
 }
@@ -2198,7 +2460,7 @@ async function saveDrawerChanges() {
     setDrawerSaving(true);
     try{
         const success=await saveData();
-        if(success){const saved=udas[selectedUdaIndex];const drSuc=document.getElementById('drawer-sucursal');if(drSuc)drSuc.textContent=saved.sucursal;document.getElementById('drawer-cr').textContent=`CR ${saved.cr}${saved.os ? ' · OS ' + saved.os : ''} · ${DocTools.stateName(saved.region)}`;document.getElementById('drawer-desc').textContent=saved.desc;if(typeof renderDrawerGastos==='function')renderDrawerGastos(saved.uda,saved.venta||0);excelSalePending=false;renderWorkDocuments();drawerBaseline=readDrawerState();if(formDraft?.scope==='drawer')formDraft=null;persistDraft();updateDrawerStatus('Cambios guardados en el servidor.');}
+        if(success){const saved=udas[selectedUdaIndex];renderDrawerTimeline(saved);const drSuc=document.getElementById('drawer-sucursal');if(drSuc)drSuc.textContent=saved.sucursal;document.getElementById('drawer-cr').textContent=`CR ${saved.cr}${saved.os ? ' · OS ' + saved.os : ''} · ${DocTools.stateName(saved.region)}`;document.getElementById('drawer-desc').textContent=saved.desc;if(typeof renderDrawerGastos==='function')renderDrawerGastos(saved.uda,saved.venta||0);excelSalePending=false;renderWorkDocuments();drawerBaseline=readDrawerState();if(formDraft?.scope==='drawer')formDraft=null;persistDraft();updateDrawerStatus('Cambios guardados en el servidor.');}
         else showDrawerError(document.getElementById('sync-status').textContent);
     }catch(error){showDrawerError(error.message);}
     finally{setDrawerSaving(false);}
@@ -2286,9 +2548,12 @@ function generateEmailPreview() {
     const sup = document.getElementById('mail-supervisor').value;
     const tpl = document.getElementById('mail-template').value;
 
+    const areasWrap = document.getElementById('mail-areas-wrap');
+    if (areasWrap) areasWrap.classList.toggle('hidden', tpl !== 'ACCESOS');
+
     const areas = [];
-    if (document.getElementById('area-ventanillas').checked) areas.push('Áreas seguras dentro de Ventanillas');
-    if (document.getElementById('area-boveda').checked) areas.push('Área de Bóveda');
+    if (document.getElementById('area-ventanillas').checked) areas.push('Ventanillas');
+    if (document.getElementById('area-boveda').checked) areas.push('Bóveda');
     if (document.getElementById('area-online').checked) areas.push('Cuarto Online');
     const areasText = areas.length > 0 ? areas.join(', ') : 'áreas operativas de sucursal';
     const fueraHorario = document.getElementById('area-fuerahorario').checked;
@@ -2298,20 +2563,20 @@ function generateEmailPreview() {
     let body = '';
 
     if (tpl === 'ACCESOS') {
-        subj = `[SOLICITUD DE ACCESOS 48H] ${u.uda} - Suc. ${escapeText(u.sucursal)} (CR ${escapeText(u.cr)})`;
-        body = `Estimado @${sup},\nCopia: Fernando Gutiérrez, Guillermo Gómez, Carlos Cruz.\n\nPor medio del presente enviamos con 48 horas de anticipación la solicitud de accesos para atender la asignación ${u.uda} (${escapeText(u.desc)}) en la sucursal ${escapeText(u.sucursal)} (CR ${escapeText(u.cr)}).\n\n• Áreas específicas a las que requerimos ingresar: ${areasText}.\n• Documentación adjunta: Formato de acceso y archivo PDF único con todas las INEs del personal técnico.${fueraHorario ? '\n• Horario: Fuera de horario de oficina (se adjunta Carta Responsiva firmada).' : '\n• Horario: Dentro de horario de oficina.'}\n\nNos comprometemos a mantener puerta cerrada en todo momento durante las actividades y dejar la sucursal operando al 100% el día lunes.\n\nQuedamos atentos a tu autorización escrita por este medio.`;
+        subj = `Solicitud de accesos - ${u.uda} - ${escapeText(u.sucursal)} CR ${escapeText(u.cr)}`;
+        body = `Estimado @${sup},\n\nEnviamos la solicitud de accesos para atender la asignación ${u.uda} en la sucursal ${escapeText(u.sucursal)}, CR ${escapeText(u.cr)}.\n\n• Áreas de ingreso: ${areasText}.\n• Documentación adjunta: Formato de acceso e INEs del personal técnico en PDF.${fueraHorario ? '\n• Horario: Fuera de horario de oficina. Se adjunta Carta Responsiva firmada.' : '\n• Horario: Dentro de horario de oficina.'}\n\nQuedamos atentos a tu autorización por escrito.`;
     } else if (tpl === 'VOBO') {
-        subj = `[CERTIFICACIÓN Y COTIZACIÓN] ${u.uda} - Suc. ${escapeText(u.sucursal)} - Solicitud de VoBo Escrito`;
-        body = `Estimado @${sup},\nCopia: Fernando Gutiérrez, Guillermo Gómez, Carlos Cruz.\n\nCompartimos en tiempo y forma (${u.slaCert===0?'sin un plazo definido':'dentro de los '+(u.slaCert||7)+' días naturales'}) la Certificación con evidencia fotográfica, comentarios técnicos (${u.fichero || 'Fichero Correctivo'}) y Cotización correspondientes a la UDA ${u.uda} para la sucursal ${escapeText(u.sucursal)}.\n\nSolicitamos tu luz verde y visto bueno formal POR ESCRITO respondiendo a este correo para programar el inicio de actividades${u.tipo === 'PIC' ? ', así como el folio de autorización escrita del Comité de Redes por tratarse de proyecto PIC' : ''}.`;
+        subj = `Certificación y cotización - ${u.uda} - ${escapeText(u.sucursal)}`;
+        body = `Estimado @${sup},\n\nCompartimos la Certificación con evidencia fotográfica, comentarios técnicos y Cotización correspondientes a la UDA ${u.uda} para la sucursal ${escapeText(u.sucursal)}.\n\nQuedamos atentos a tu visto bueno por escrito respondiendo a este correo para programar el inicio de actividades${u.tipo === 'PIC' ? ', así como el folio de autorización del Comité de Redes' : ''}.`;
     } else if (tpl === 'INTERCERAMIC') {
-        subj = `[AMPLIACIÓN DE PLAZO - PEDIDO INTERCERAMIC] ${u.uda} - Suc. ${escapeText(u.sucursal)}`;
-        body = `Estimado @${sup},\nCopia: Fernando Gutiérrez, Guillermo Gómez, Carlos Cruz.\n\nAdjuntamos el comprobante/certificación de pedido de Piso Interceramic (${u.folio || 'Folio en adjunto'}) con su fecha compromiso de entrega para la asignación ${u.uda} en Suc. ${escapeText(u.sucursal)}, con el fin de formalizar la ampliación del plazo de ejecución de la obra.\n\nQuedamos atentos a su confirmación.`;
+        subj = `Ampliación de plazo pedido Interceramic - ${u.uda} - ${escapeText(u.sucursal)}`;
+        body = `Estimado @${sup},\n\nAdjuntamos el comprobante de pedido de Piso Interceramic${u.folio ? ' folio ' + u.folio : ''} con su fecha compromiso de entrega para la asignación ${u.uda} en ${escapeText(u.sucursal)}, para formalizar la ampliación del plazo de ejecución.\n\nQuedamos atentos a su confirmación.`;
     } else if (tpl === 'ACTA_INICIO') {
-        subj = `[ACTA DE INICIO DE OBRA] ${u.uda} - Suc. ${escapeText(u.sucursal)}`;
-        body = `Estimado @${sup},\nCopia: Fernando Gutiérrez, Guillermo Gómez, Carlos Cruz.\n\nHabiendo recibido su autorización por escrito, compartimos el Acta de Inicio de Obra y evidencia fotográfica inicial para la asignación ${u.uda} (${escapeText(u.desc)}) en ${escapeText(u.sucursal)}.\n\nPlazo estimado de ejecución: ${u.slaExec===0?'sin plazo definido':(u.slaExec||15)+' días naturales'}, garantizando operación normal en sucursal el día lunes.`;
+        subj = `Acta de inicio de obra - ${u.uda} - ${escapeText(u.sucursal)}`;
+        body = `Estimado @${sup},\n\nCompartimos el Acta de Inicio de Obra y la evidencia fotográfica inicial para la asignación ${u.uda} en ${escapeText(u.sucursal)}.\n\nQuedamos atentos a cualquier comentario.`;
     } else {
-        subj = `[CIERRE ADMINISTRATIVO Y DOCUMENTAL] ${u.uda} - Suc. ${escapeText(u.sucursal)}`;
-        body = `Estimado @${sup},\nCopia: Fernando Gutiérrez, Guillermo Gómez, Carlos Cruz.\n\nDentro del plazo de 7 días naturales posteriores al término de los trabajos en sitio, entregamos el expediente completo de Cierre Administrativo de la UDA ${u.uda} (${escapeText(u.sucursal)}):\n\n1. Reporte Fotográfico PPT (Evidencia antes, durante y después)\n2. Carátula Azul\n3. Acta de Inicio y Acta de Entrega firmadas\n\nQuedamos atentos a la validación para proceder con la carga de factura.`;
+        subj = `Cierre administrativo - ${u.uda} - ${escapeText(u.sucursal)}`;
+        body = `Estimado @${sup},\n\nEntregamos el expediente de Cierre Administrativo de la UDA ${u.uda} para la sucursal ${escapeText(u.sucursal)}:\n\n1. Reporte Fotográfico PPT\n2. Carátula Azul\n3. Acta de Inicio y Acta de Entrega firmadas\n\nQuedamos atentos a su validación para proceder con la factura.`;
     }
 
     document.getElementById('preview-subject').textContent = subj;

@@ -14,10 +14,10 @@
   var LEFT_W_KEY = 'bbva_ent_gantt_left_w_v1';
 
   var VIEW_TITLES = {
-    gantt: 'Cronograma Gantt',
-    calendario: 'Calendario Ejecutivo',
-    completadas: 'Completadas y Cobranza',
-    canceladas: 'Canceladas y Desestimadas',
+    gantt: 'Activas',
+    calendario: 'Calendario',
+    completadas: 'Completadas',
+    canceladas: 'Canceladas',
     gastos: 'Control de Gastos',
     proyecciones: 'Proyecciones y Simulador',
     manto: 'Manto · Reportes Preventivos'
@@ -182,9 +182,9 @@
     var results = [];
 
     var navEntries = [
-      { id: 'gantt', icon: 'fa-bars-staggered', title: 'Ir a Cronograma Gantt', sub: 'Vista maestra de asignaciones y plazos' },
-      { id: 'calendario', icon: 'fa-calendar-days', title: 'Ir a Calendario Ejecutivo', sub: 'Visitas con horario, inicios y vencimientos' },
-      { id: 'completadas', icon: 'fa-check-circle', title: 'Ir a Completadas y Cobro', sub: 'Facturación, expedientes y utilidad real' },
+      { id: 'calendario', icon: 'fa-calendar-days', title: 'Ir a Calendario', sub: 'Visitas con horario, inicios y vencimientos' },
+      { id: 'gantt', icon: 'fa-bars-staggered', title: 'Ir a Activas', sub: 'Asignaciones activas en cronograma Gantt' },
+      { id: 'completadas', icon: 'fa-check-circle', title: 'Ir a Completadas', sub: 'Obras por cobrar, pagadas y línea Gantt' },
       { id: 'canceladas', icon: 'fa-ban', title: 'Ir a Canceladas', sub: 'Asignaciones canceladas o desestimadas' },
       { id: 'gastos', icon: 'fa-receipt', title: 'Ir a Control de Gastos', sub: 'Movimientos y resumen financiero por UDA' },
       { id: 'proyecciones', icon: 'fa-chart-line', title: 'Ir a Proyecciones', sub: 'Simulador de cuadrilla propia vs. proveedor' },
