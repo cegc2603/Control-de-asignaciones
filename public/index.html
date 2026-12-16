@@ -32,8 +32,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/app.css?v=20261216e">
-<link rel="stylesheet" href="/enterprise.css?v=20261216e">
+<link rel="stylesheet" href="/app.css?v=20261216f">
+<link rel="stylesheet" href="/enterprise.css?v=20261216f">
 <meta name="robots" content="noindex,nofollow">
 </head>
 <body>
@@ -181,7 +181,7 @@
       <div class="top-tools">
         <button type="button" class="ent-cmd-trigger" onclick="openCommandPalette()" title="Búsqueda rápida y comandos (Ctrl+K)">
           <i class="fa-solid fa-magnifying-glass"></i>
-          <span>Ir a sucursal, CR o vista…</span>
+          <span>Buscar…</span>
           <kbd>Ctrl K</kbd>
         </button>
         <span id="permission-badge" class="pill pill-blue hidden"></span>
@@ -916,7 +916,7 @@
         <div class="manto-form-grid">
           <div class="f">
             <label for="manto-cliente">Cliente / Proyecto</label>
-            <input type="text" id="manto-cliente" placeholder="Ej. BD EMI" autocomplete="off" oninput="onMantoProjectNameChange()">
+            <input type="text" id="manto-cliente" autocomplete="off" oninput="onMantoProjectNameChange()">
           </div>
           <div class="f">
             <label for="manto-fecha">Fecha de servicio</label>
@@ -949,7 +949,7 @@
 
         <div id="manto-key-box" class="fia-key-box hidden" style="margin-top:12px">
           <label for="manto-api-key">Gemini API Key (Manto · independiente de BBVA)</label>
-          <input type="password" id="manto-api-key" placeholder="Pega tu API Key de Manto…" autocomplete="off">
+          <input type="password" id="manto-api-key" autocomplete="off">
         </div>
 
         <label class="manto-dropzone" id="manto-dropzone">
@@ -1182,7 +1182,8 @@
                 <span>Esperando reagendación de certificación / acceso detenido</span>
               </label>
               <div id="wrap-cert-reagenda-motivo" class="ent-reagenda-motivo hidden">
-                <input type="text" id="edit-cert-reagenda-motivo" maxlength="300" placeholder="Motivo (ej. Fuimos pero faltó curso de seguridad no notificado / sin acceso)…">
+                <label for="edit-cert-reagenda-motivo">Motivo</label>
+                <input type="text" id="edit-cert-reagenda-motivo" maxlength="300">
               </div>
             </div>
 
@@ -1236,7 +1237,7 @@
           <div class="document-links" id="document-section">
             <div id="work-documents" class="work-documents"></div>
             <div id="document-editor" class="doc-inline-bar">
-              <input id="doc-url" type="url" maxlength="2000" placeholder="Pegar enlace (Drive / HTTPS)…" aria-label="Enlace">
+              <input id="doc-url" type="url" maxlength="2000" aria-label="Enlace">
               <button type="button" class="btn btn-line" onclick="addWorkDocument()"><i class="fa-solid fa-plus"></i> Agregar enlace</button>
             </div>
             <p id="document-status" class="hint" role="status"></p>
@@ -1274,7 +1275,7 @@
         <section class="sec d-card">
           <div class="d-sec-head"><span class="d-step">06</span><h3>Bitácora y pendientes</h3></div>
           <div class="f span-all">
-            <textarea id="edit-comentarios" rows="3" placeholder="Notas, acuerdos o estatus actual…"></textarea>
+            <textarea id="edit-comentarios" rows="3"></textarea>
           </div>
         </section>
 
@@ -1471,7 +1472,7 @@
               </button>
             </div>
             <div id="fia-preciario-search-box" class="fia-prec-box hidden">
-              <input type="text" id="fia-preciario-query" placeholder="Buscar código o concepto…" oninput="onPreciarioQuickSearch()" autocomplete="off">
+              <input type="text" id="fia-preciario-query" placeholder="Buscar…" oninput="onPreciarioQuickSearch()" autocomplete="off">
               <div id="fia-preciario-results" class="fia-prec-results"></div>
             </div>
           </details>
@@ -1650,7 +1651,7 @@
       <div class="mf uda-combo" id="uda-combo-wrap">
         <label for="gasto-uda-search">Asignación (UDA)</label>
         <div class="uda-combo-input-wrap">
-          <input type="text" id="gasto-uda-search" placeholder="Buscar sucursal, CR o UDA…" autocomplete="off" oninput="filterGastoUdaCombo()" onfocus="openGastoUdaCombo()">
+          <input type="text" id="gasto-uda-search" placeholder="Buscar…" autocomplete="off" oninput="filterGastoUdaCombo()" onfocus="openGastoUdaCombo()">
           <button type="button" class="uda-combo-btn" onclick="toggleGastoUdaCombo()" title="Ver lista completa"><i class="fa-solid fa-chevron-down"></i></button>
         </div>
         <input type="hidden" id="gasto-uda">
@@ -1673,7 +1674,7 @@
       </div>
       <div class="g2">
         <div class="mf"><label for="gasto-fecha">Fecha</label><input type="date" id="gasto-fecha"></div>
-        <div class="mf"><label for="gasto-monto">Monto ($ MXN)</label><input type="number" step="0.01" id="gasto-monto" placeholder="0.00"></div>
+        <div class="mf"><label for="gasto-monto">Monto ($ MXN)</label><input type="number" step="0.01" id="gasto-monto"></div>
       </div>
       <div class="mf"><label for="gasto-concepto">Concepto</label><input type="text" id="gasto-concepto"></div>
       <div class="g2">
@@ -1778,7 +1779,7 @@
   <div class="ent-cmd-card" role="dialog" aria-modal="true">
     <div class="ent-cmd-search">
       <i class="fa-solid fa-magnifying-glass"></i>
-      <input type="text" id="ent-cmd-input" placeholder="Buscar sucursal, UDA, CR, estado o cambiar de módulo…" autocomplete="off" spellcheck="false">
+      <input type="text" id="ent-cmd-input" placeholder="Buscar…" autocomplete="off" spellcheck="false">
       <kbd>ESC</kbd>
     </div>
     <div id="ent-cmd-results" class="ent-cmd-results"></div>
@@ -1792,19 +1793,19 @@
 </div>
 <script src="/vendor/purify.min.js" defer></script>
 <script src="/sanitize.js" defer></script>
-<script src="/app.js?v=20261216e" defer></script>
-<script src="/cloud.js?v=20261216e" defer></script>
-<script src="/permissions-ui.js?v=20261216e" defer></script>
+<script src="/app.js?v=20261216f" defer></script>
+<script src="/cloud.js?v=20261216f" defer></script>
+<script src="/permissions-ui.js?v=20261216f" defer></script>
 <script src="/documents.js" defer></script>
 <script src="/drawer-flow.js" defer></script>
 <script src="/search-ui.js" defer></script>
 <script src="/view-prefs.js" defer></script>
 <script src="/proyecciones-extra.js" defer></script>
-<script src="/calendario.js?v=20261216e" defer></script>
+<script src="/calendario.js?v=20261216f" defer></script>
 <script src="/mobile-ui.js?v=20261215f" defer></script>
 <script src="/mini-zip.js?v=20261215f" defer></script>
 <script src="/fotos-ia.js?v=20261215r" defer></script>
-<script src="/manto.js?v=20261215t" defer></script>
-<script src="/enterprise-ui.js?v=20261216e" defer></script>
+<script src="/manto.js?v=20261216f" defer></script>
+<script src="/enterprise-ui.js?v=20261216f" defer></script>
 </body>
 </html>

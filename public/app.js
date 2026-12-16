@@ -1872,7 +1872,7 @@ function renderVisitasEditor() {
         <div class="vis-row">
             <input type="date" value="${escAttr(v.f)}" onchange="drawerVisitas[${i}].f=this.value" aria-label="Fecha de la visita">
             <input type="time" value="${escAttr(v.h || '')}" onchange="drawerVisitas[${i}].h=this.value" aria-label="Hora de la visita" title="Hora de la visita (opcional)">
-            <input type="text" value="${escAttr(v.n)}" oninput="drawerVisitas[${i}].n=this.value" placeholder="Nota" aria-label="Nota de la visita">
+            <input type="text" value="${escAttr(v.n)}" oninput="drawerVisitas[${i}].n=this.value" aria-label="Nota de la visita">
             <button type="button" class="x" onclick="removeVisita(${i})" aria-label="Quitar visita"><i class="fa-solid fa-xmark"></i></button>
         </div>`).join('');
 }

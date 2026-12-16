@@ -637,7 +637,7 @@
     var clienteInp = el('manto-cliente');
     if (clienteInp && !clienteInp.value.trim()) {
       clienteInp.focus();
-      return setStatus('Escribe el nombre del Cliente / Proyecto (ej. BD EMI).', true);
+      return setStatus('Escribe el nombre del Cliente / Proyecto.', true);
     }
 
     await prepareDirAccess();
@@ -1079,8 +1079,8 @@
       while (items.length < 3) items.push({ titulo: '', detalle: '' });
       return items.map(function (o, oi) {
         return '<div class="manto-obs-row">' +
-          '<input type="text" class="manto-obs-tit" data-eq="' + eqIdx + '" data-stage="' + stage + '" data-oi="' + oi + '" value="' + esc(o.titulo || '') + '" placeholder="Título técnico">' +
-          '<textarea rows="2" class="manto-obs-det" data-eq="' + eqIdx + '" data-stage="' + stage + '" data-oi="' + oi + '" placeholder="Descripción breve">' + esc(o.detalle || '') + '</textarea>' +
+          '<input type="text" class="manto-obs-tit" data-eq="' + eqIdx + '" data-stage="' + stage + '" data-oi="' + oi + '" value="' + esc(o.titulo || '') + '" aria-label="Título">' +
+          '<textarea rows="2" class="manto-obs-det" data-eq="' + eqIdx + '" data-stage="' + stage + '" data-oi="' + oi + '" aria-label="Detalle">' + esc(o.detalle || '') + '</textarea>' +
         '</div>';
       }).join('');
     }
