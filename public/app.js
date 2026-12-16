@@ -814,8 +814,7 @@ const FILTER_GROUPS = {
     OBRA: ['En obra', 'En cierre'],
     COBRO: ['Por cobrar'],
     PAGADA: ['Pagada'],
-    PAUSA: ['En pausa'],
-    CANCEL: ['Cancelada', 'Desestimada']
+    PAUSA: ['En pausa']
 };
 
 const FILTERS = [
@@ -824,11 +823,15 @@ const FILTERS = [
     ['OBRA', 'En obra'],
     ['COBRO', 'Por cobrar'],
     ['PAGADA', 'Pagadas'],
-    ['PAUSA', 'En pausa'],
-    ['CANCEL', 'Canceladas']
+    ['PAUSA', 'En pausa']
 ];
 
+function isCancelledStatus(st) {
+    return ['Cancelado', 'Cancelada', 'Desestimado', 'Desestimada'].includes(st);
+}
+
 function matchesFilter(u, key) {
+    if (isCancelledStatus(u.estatus)) return false;
     if (key === 'ALL') return true;
     return (FILTER_GROUPS[key] || []).includes(u.estatus);
 }
@@ -866,6 +869,7 @@ function getFilteredUdas() {
     const sortBy = document.getElementById('sortOrder')?.value || 'RECENT';
 
     const list = udas.map((u, idx) => ({ ...u, _idx: idx })).filter(u => {
+        if (isCancelledStatus(u.estatus)) return false;
         if (q && !(u.uda.toLowerCase().includes(q) || u.sucursal.toLowerCase().includes(q) || String(u.cr).toLowerCase().includes(q) || (u.os || '').toLowerCase().includes(q) || (u.direccion || '').toLowerCase().includes(q) || u.desc.toLowerCase().includes(q) || (u.encargado || '').toLowerCase().includes(q) || (u.prov || '').toLowerCase().includes(q))) {
             return false;
         }
@@ -905,7 +909,7 @@ function renderTabs() {
         const check = (active && key !== 'ALL' && multiCount > 0) ? '✓ ' : '';
         return `<button class="${active ? 'on' : ''}" aria-pressed="${active}" title="${key === 'ALL' ? 'Mostrar todas las asignaciones' : 'Clic para sumar o quitar este filtro'}" onclick="setFilter('${key}')">${check}${label}<b>${n}</b></button>`;
     }).join('');
-    const montoVentaIva = udas.reduce((acc, u) => acc + grossSale(u.venta || 0), 0);
+    const montoVentaIva = udas.filter(u => !isCancelledStatus(u.estatus)).reduce((acc, u) => acc + grossSale(u.venta || 0), 0);
     document.getElementById('money-total').textContent = '$' + montoVentaIva.toLocaleString('es-MX', { maximumFractionDigits: 0 });
 }
 
