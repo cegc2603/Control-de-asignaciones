@@ -548,11 +548,86 @@ function fmtD(d) { return formatShort(formatDateISO(d)); }
 function dayDiff(a, b) { return Math.round((a - b) / 86400000); }
 function maxDate(a, b) { return a > b ? a : b; }
 
+
+// ---- Metadatos de horarios y reagendación empacados en visitas (100% compatibles con Supabase sin migración SQL) ----
+function isMetaVisitEntry(v) {
+    return !!(v && typeof v.n === 'string' && v.n.indexOf('__META__:') === 0);
+}
+function getUdaScheduleMeta(u) {
+    const def = { hCertProg: '', hIni: '', certReagenda: false, certMotivo: '' };
+    if (!u) return def;
+    if (u.hCertProg) def.hCertProg = u.hCertProg;
+    if (u.hIni) def.hIni = u.hIni;
+    const found = Array.isArray(u.visitas) ? u.visitas.find(isMetaVisitEntry) : null;
+    if (found) {
+        try {
+            const parsed = JSON.parse(found.n.slice(9)) || {};
+            if (typeof parsed.hCertProg === 'string') def.hCertProg = parsed.hCertProg;
+            if (typeof parsed.hIni === 'string') def.hIni = parsed.hIni;
+            if (typeof parsed.certReagenda === 'boolean') def.certReagenda = parsed.certReagenda;
+            if (typeof parsed.certMotivo === 'string') def.certMotivo = parsed.certMotivo;
+        } catch {}
+    }
+    return def;
+}
+function parseRealVisitas(u) {
+    if (!u || !Array.isArray(u.visitas)) return [];
+    const out = [];
+    for (const v of u.visitas) {
+        if (!v || !v.f || isMetaVisitEntry(v)) continue;
+        let h = typeof v.h === 'string' ? v.h : '';
+        let n = typeof v.n === 'string' ? v.n : '';
+        const m = /^\[(\d{2}:\d{2})\]\s*(.*)$/.exec(n);
+        if (m) {
+            if (!h) h = m[1];
+            n = m[2] || '';
+        }
+        out.push({ f: v.f, h, n });
+    }
+    return out;
+}
+function packVisitasForStorage(visitasArr, metaObj) {
+    const packed = (visitasArr || [])
+        .filter(v => v && v.f)
+        .sort((a, b) => a.f.localeCompare(b.f) || (a.h || '99:99').localeCompare(b.h || '99:99'))
+        .map(v => {
+            const cleanN = (v.n || '').trim();
+            const cleanH = (v.h && /^\d{2}:\d{2}$/.test(v.h)) ? v.h : '';
+            const n = cleanH ? (cleanN ? `[${cleanH}] ${cleanN}` : `[${cleanH}]`) : cleanN;
+            return { f: v.f, n };
+        });
+    const m = {
+        hCertProg: (metaObj?.hCertProg && /^\d{2}:\d{2}$/.test(metaObj.hCertProg)) ? metaObj.hCertProg : '',
+        hIni: (metaObj?.hIni && /^\d{2}:\d{2}$/.test(metaObj.hIni)) ? metaObj.hIni : '',
+        certReagenda: !!metaObj?.certReagenda,
+        certMotivo: String(metaObj?.certMotivo || '').trim().slice(0, 300)
+    };
+    if (m.hCertProg || m.hIni || m.certReagenda || m.certMotivo) {
+        packed.push({ f: '2099-12-31', n: '__META__:' + JSON.stringify(m) });
+    }
+    return packed;
+}
+function toggleCertReagenda() {
+    const on = !!document.getElementById('edit-cert-reagenda')?.checked;
+    document.getElementById('wrap-cert-reagenda-motivo')?.classList.toggle('hidden', !on);
+}
+window.getUdaScheduleMeta = getUdaScheduleMeta;
+window.parseRealVisitas = parseRealVisitas;
+window.isMetaVisitEntry = isMetaVisitEntry;
+window.toggleCertReagenda = toggleCertReagenda;
+
 function certificationTag(u){
-    if(!u.fCertProg&&!u.fVisitaCert)return '';
-    const label=u.fCertProg?'Cert. programada '+formatShort(u.fCertProg):'Visita realizada '+formatShort(u.fVisitaCert);
-    const title=[u.fCertProg?'Certificación programada: '+u.fCertProg:'',u.fVisitaCert?'Visita realizada: '+u.fVisitaCert:'',u.fCert?'Certificación enviada: '+u.fCert:''].filter(Boolean).join(' · ');
+    const meta=getUdaScheduleMeta(u);
     const complete=!!u.fVisitaCert||!!u.fCert;
+    if(!complete&&meta.certReagenda){
+        const tip=['Esperando reagendación de certificación',meta.certMotivo||'',u.fCertProg?('Última fecha: '+u.fCertProg):''].filter(Boolean).join(' · ');
+        const txt='Por reagendar'+(meta.certMotivo?(' · '+meta.certMotivo):'');
+        return `<span class="certification-tag reagenda" title="${escapeText(tip)}">${escapeText(txt)}</span>`;
+    }
+    if(!u.fCertProg&&!u.fVisitaCert)return '';
+    const hTxt=meta.hCertProg?(' '+meta.hCertProg):'';
+    const label=u.fCertProg?('Cert. programada '+formatShort(u.fCertProg)+hTxt):('Visita realizada '+formatShort(u.fVisitaCert));
+    const title=[u.fCertProg?('Certificación programada: '+u.fCertProg+hTxt):'',u.fVisitaCert?'Visita realizada: '+u.fVisitaCert:'',u.fCert?'Certificación enviada: '+u.fCert:''].filter(Boolean).join(' · ');
     return `<span class="certification-tag${complete?' completed':''}" title="${escapeText(title)}">${escapeText(label)}${u.fCertProg?(u.fVisitaCert?' · realizada':u.fCert?' · enviada':''):''}</span>`;
 }
 
@@ -576,9 +651,11 @@ function computePhases(u) {
     const dFact = parseDate(u.fFact);
     const dPago = parseDate(u.fPago);
 
+    const schedMeta = getUdaScheduleMeta(u);
+    const waitingReagenda = !dCert && !u.fVisitaCert && !!schedMeta.certReagenda && !cancelled && !done;
     const dCertLimit = slaCert ? addDays(dAsig, slaCert) : null;
-    const certOverdue = !!dCertLimit && !dCert && TODAY > dCertLimit && !cancelled && !done;
-    const certEnd = dCert || (dCertLimit ? (certOverdue ? TODAY : dCertLimit) : maxDate(dAsig,TODAY));
+    const certOverdue = !waitingReagenda && !!dCertLimit && !dCert && TODAY > dCertLimit && !cancelled && !done;
+    const certEnd = dCert || (dCertLimit ? ((certOverdue || waitingReagenda) ? maxDate(dCertLimit, TODAY) : dCertLimit) : maxDate(dAsig,TODAY));
 
     const phases = [];
 
@@ -587,7 +664,7 @@ function computePhases(u) {
         name: slaCert ? `Certificación · ${slaCert} d desde el correo` : 'Certificación · sin plazo definido',
         start: dAsig, end: certEnd,
         cls: certOverdue ? 'p-late' : 'p-cert',
-        status: dCert ? `Enviada ${fmtD(dCert)}` : (certOverdue ? `Vencida hace ${dayDiff(TODAY, dCertLimit)} d` : dCertLimit ? `Vence ${fmtD(dCertLimit)}` : 'Sin plazo definido')
+        status: dCert ? `Enviada ${fmtD(dCert)}` : (waitingReagenda ? ('Esperando reagendación' + (schedMeta.certMotivo ? ' · ' + schedMeta.certMotivo : '')) : (certOverdue ? `Vencida hace ${dayDiff(TODAY, dCertLimit)} d` : dCertLimit ? `Vence ${fmtD(dCertLimit)}` : 'Sin plazo definido'))
     });
 
     // 2. Cotización (solo si se mandó la certificación sola y faltan alcances)
@@ -690,6 +767,9 @@ function computePhases(u) {
         note = '';
     } else if (done) {
         note = dPago ? 'Pagada' : (!slaPay ? 'Pago sin plazo definido' : dFact ? `Pago est. ${fmtD(payEnd)}` : 'Falta factura');
+    } else if (waitingReagenda) {
+        note = 'Por reagendar cert.' + (schedMeta.certMotivo ? ' · ' + schedMeta.certMotivo : '');
+        tone = 'warn';
     } else if (!dCert && !slaCert) {
         note = 'Certificación sin plazo definido';
     } else if (!dCert) {
@@ -1775,7 +1855,7 @@ let drawerVisitas = [];
 function escAttr(t) { return String(t || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
 
 function visitDots(u, cy, r, W) {
-    return (u.visitas || []).map(v => {
+    return parseRealVisitas(u).map(v => {
         const d = parseDate(v.f);
         if (!d) return '';
         const x = Math.floor((d - GANTT_START) / 86400000) * dayWidth + dayWidth / 2;
@@ -1933,17 +2013,21 @@ function openDrawer(idx) {
     document.getElementById('edit-sla-pay').value = u.slaPay || 120;
     document.getElementById('edit-sla-pay-indefinite').checked = u.slaPay === 0;
 
+    const sMeta = getUdaScheduleMeta(u);
     document.getElementById('edit-f-asig').value = u.fAsig || '';
     document.getElementById('edit-f-cert-prog').value = u.fCertProg || '';
-    const hCertEl = document.getElementById('edit-h-cert-prog'); if (hCertEl) hCertEl.value = u.hCertProg || '';
+    const hCertEl = document.getElementById('edit-h-cert-prog'); if (hCertEl) hCertEl.value = sMeta.hCertProg || '';
     document.getElementById('edit-f-visita-cert').value = u.fVisitaCert || '';
     document.getElementById('edit-f-cert').value = u.fCert || '';
+    const reagChk = document.getElementById('edit-cert-reagenda'); if (reagChk) reagChk.checked = !!sMeta.certReagenda;
+    const reagMot = document.getElementById('edit-cert-reagenda-motivo'); if (reagMot) reagMot.value = sMeta.certMotivo || '';
+    toggleCertReagenda();
     document.getElementById('edit-alcances').checked = !!u.alcancesPend;
     document.getElementById('edit-f-cot').value = u.fCot || '';
-    drawerVisitas = (u.visitas || []).map(v => ({ f: v.f || '', h: v.h || '', n: v.n || '' }));
+    drawerVisitas = parseRealVisitas(u);
     renderVisitasEditor();
     document.getElementById('edit-f-ini').value = u.fIni || '';
-    const hIniEl = document.getElementById('edit-h-ini'); if (hIniEl) hIniEl.value = u.hIni || '';
+    const hIniEl = document.getElementById('edit-h-ini'); if (hIniEl) hIniEl.value = sMeta.hIni || '';
     document.getElementById('edit-f-lim').value = u.fLim || '';
     document.getElementById('edit-f-fin').value = u.fFin || '';
     const fFactEl = document.getElementById('edit-f-fact');
@@ -2053,18 +2137,28 @@ async function saveDrawerChanges() {
     u.slaClose = readDrawerDeadline('close');
     u.slaPay = readDrawerDeadline('pay');
 
+    delete u.hCertProg;
+    delete u.hIni;
+    const prevMeta = getUdaScheduleMeta(udas[selectedUdaIndex]);
+    const canEditTimes = can('visits.edit');
     u.fAsig = document.getElementById('edit-f-asig').value;
     u.fCertProg = document.getElementById('edit-f-cert-prog').value;
-    const hCertIn = document.getElementById('edit-h-cert-prog');
-    if (hCertIn) { if (hCertIn.value) u.hCertProg = hCertIn.value; else if ('hCertProg' in u) u.hCertProg = ''; }
     u.fVisitaCert = document.getElementById('edit-f-visita-cert').value;
     u.fCert = document.getElementById('edit-f-cert').value;
     u.alcancesPend = document.getElementById('edit-alcances').checked;
     u.fCot = document.getElementById('edit-f-cot').value;
-    u.visitas = drawerVisitas.filter(v => v.f).sort((a, b) => a.f.localeCompare(b.f) || (a.h || '99:99').localeCompare(b.h || '99:99')).map(v => (v.h ? { f: v.f, h: v.h, n: (v.n || '').trim() } : { f: v.f, n: (v.n || '').trim() }));
     u.fIni = document.getElementById('edit-f-ini').value;
-    const hIniIn = document.getElementById('edit-h-ini');
-    if (hIniIn) { if (hIniIn.value) u.hIni = hIniIn.value; else if ('hIni' in u) u.hIni = ''; }
+    const nextMeta = canEditTimes ? {
+        hCertProg: document.getElementById('edit-h-cert-prog')?.value || '',
+        hIni: document.getElementById('edit-h-ini')?.value || '',
+        certReagenda: !!document.getElementById('edit-cert-reagenda')?.checked && !u.fVisitaCert && !u.fCert,
+        certMotivo: (document.getElementById('edit-cert-reagenda')?.checked && !u.fVisitaCert && !u.fCert)
+            ? (document.getElementById('edit-cert-reagenda-motivo')?.value || '')
+            : ''
+    } : prevMeta;
+    if (canEditTimes) {
+        u.visitas = packVisitasForStorage(drawerVisitas, nextMeta);
+    }
     u.fLim = document.getElementById('edit-f-lim').value;
     u.fFin = document.getElementById('edit-f-fin').value;
     const fFactIn = document.getElementById('edit-f-fact');

@@ -55,7 +55,7 @@ function captureForm(scope){
 }
 function recoverDraft(){
  const draft=availableDraft;if(!draft||!hasAnyWrite())return;
- baseState=normalizeState(draft.base);udas=normalizeState(draft.data).udas;gastos=Core.clone(draft.data.gastos);pendingWrite=draft.pendingWrite||null;
+ baseState=normalizeState(draft.base);udas=normalizeState(draft.data).udas;gastos=Core.clone(draft.data.gastos);pendingWrite=draft.pendingWrite?.action==='import'?draft.pendingWrite:null;
  dirty=Core.diffRecords(baseState,snapshot()).length>0||!!pendingWrite;conflict=false;availableDraft=null;showDraftBanner();refreshViews();
  const form=draft.form;
  if(form){
@@ -103,7 +103,7 @@ async function saveData(){
    const payload={requestId:crypto.randomUUID(),changes,...(typeof excelSalePending!=='undefined'&&excelSalePending?{source:'excel'}:{})},error=Core.validatePatch(payload);if(error){syncStatus(error,'error');success=false;break;}pendingWrite={action:'patch',payload,sentState:data};}
   persistDraft();syncStatus('Guardando cambios…','saving');
   try{const sent=pendingWrite;const result=await api(sent.action,sent.payload);applyAcknowledgement(result,sent.sentState);pendingWrite=null;persistDraft();}
-  catch(e){success=false;conflict=e.status===409;if(e.status===400)pendingWrite=null;persistDraft();syncStatus(e.message||'Sin conexión. Tu borrador está conservado; reintenta guardar.','error');break;}
+  catch(e){success=false;conflict=e.status===409;if(e.status===400||e.status===403)pendingWrite=null;persistDraft();syncStatus(e.message||'Sin conexión. Tu borrador está conservado; reintenta guardar.','error');break;}
  }
  saving=false;if(success)syncStatus('Guardado en servidor · '+getCurrentUser());persistDraft();return success;
 }

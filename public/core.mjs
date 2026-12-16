@@ -51,13 +51,12 @@ export function validateRecord(kind,r){
   if(!money(r.costo)||!money(r.venta))return 'Costo o venta inválidos; usa importes positivos con hasta dos decimales.';
   for(const k of ['prov','encargado','tipo','fichero','folio','comentarios','cobro','direccion','os'])if(k in r&&!text(r[k]))return `El campo ${k} debe ser texto.`;
   for(const k of ['fAsig','fCertProg','fVisitaCert','fCert','fCot','fIni','fLim','fFin','fFact','fPago'])if(k in r&&!validDate(r[k]))return `Fecha inválida en ${k}.`;
-  for(const k of ['hCertProg','hIni'])if(k in r&&r[k]!==''&&(typeof r[k]!=='string'||!/^\d{2}:\d{2}$/.test(r[k])))return `Hora inválida en ${k}.`;
   // Zero explicitly means no deadline; absent values still use normal defaults.
   for(const k of ['slaCert','slaExec','slaClose','slaPay'])if(k in r&&(!Number.isInteger(r[k])||r[k]<0||r[k]>730))return `Plazo inválido en ${k}.`;
   for(const k of ['alcancesPend','accesos','cert','caratula','actaIni','actaEnt','ppt','vobo','montoAprobado'])if(k in r&&typeof r[k]!=='boolean')return `El campo ${k} debe ser sí o no.`;
   if('costoOrigen' in r&&!['gastos','manual'].includes(r.costoOrigen))return 'Origen del costo inválido.';
   if('documentos' in r&&(!Array.isArray(r.documentos)||r.documentos.length>100||r.documentos.some(d=>!plain(d)||!text(d.id,36)||!/^[-a-zA-Z0-9]{1,36}$/.test(d.id)||!text(d.nombre,200)||!d.nombre.trim()||!text(d.tipo,80)||!text(d.url,2000)||!validDocumentUrl(d.url))||new Set(r.documentos.map(d=>d.id)).size!==r.documentos.length))return 'Revisa los documentos: máximo 100 enlaces HTTPS válidos con nombre y tipo.';
-  if('visitas' in r&&(!Array.isArray(r.visitas)||r.visitas.length>1000||r.visitas.some(v=>!plain(v)||!validDate(v.f,false)||!text(v.n,2000)||('h' in v&&v.h!==''&&(typeof v.h!=='string'||!/^\d{2}:\d{2}$/.test(v.h))))))return 'Cada visita necesita una fecha válida, hora opcional (HH:MM) y una nota de texto.';
+  if('visitas' in r&&(!Array.isArray(r.visitas)||r.visitas.length>1000||r.visitas.some(v=>!plain(v)||!validDate(v.f,false)||!text(v.n,2000))))return 'Cada visita necesita una fecha válida y una nota de texto.';
  }else if(kind==='gastos'){
   if(!Number.isSafeInteger(r.id)||r.id<=0||!money(r.monto))return 'Identificador o monto de gasto inválidos.';
   if('fecha' in r&&!validDate(r.fecha))return 'Fecha de gasto inválida.';
@@ -85,6 +84,25 @@ export function validatePatch(payload){
 export function normalizeUdaRecord(u){
  const o={slaCert:7,slaExec:15,slaClose:7,slaPay:120,alcancesPend:false,fCot:'',fFact:'',fPago:'',fichero:'Correctivo',folio:'',...u};
  if(!Array.isArray(o.visitas))o.visitas=[];
+ const extraMeta={};
+ if(typeof o.hCertProg==='string'&&o.hCertProg){extraMeta.hCertProg=o.hCertProg;}delete o.hCertProg;
+ if(typeof o.hIni==='string'&&o.hIni){extraMeta.hIni=o.hIni;}delete o.hIni;
+ o.visitas=o.visitas.map(v=>{
+  if(!plain(v))return v;
+  let n=typeof v.n==='string'?v.n:'';
+  if(typeof v.h==='string'&&/^\d{2}:\d{2}$/.test(v.h)&&!n.startsWith('['+v.h+']')&&!n.startsWith('__META__:')){
+   n=n?('['+v.h+'] '+n):('['+v.h+']');
+  }
+  return {f:v.f,n};
+ });
+ if(Object.keys(extraMeta).length){
+  const idx=o.visitas.findIndex(v=>plain(v)&&typeof v.n==='string'&&v.n.startsWith('__META__:'));
+  let cur={};
+  if(idx>=0){try{cur=JSON.parse(o.visitas[idx].n.slice(9))||{};}catch{}}
+  const merged={...cur,...extraMeta};
+  const entry={f:'2099-12-31',n:'__META__:'+JSON.stringify(merged)};
+  if(idx>=0)o.visitas[idx]=entry;else o.visitas.push(entry);
+ }
  if(!o.tipo){const d=o.desc||'';o.tipo=d.includes('PERSIANA')?'PIC':d.includes('ATM')||d.includes('cajero')?'RAS':d.includes('PISO')?'Interceramic':'General';}
  if(o.slaPay===15)o.slaPay=120;if(o.encargado===undefined)o.encargado='';
  o.estatus=({'Certificación':'Por certificar','En Espera':o.fCert?'Esperando VoBo':'Por certificar','Trabajos Iniciados':'En obra','Pausado':'En pausa','Completado':o.fPago?'Pagada':'Por cobrar','Cancelado':'Cancelada','Desestimado':'Desestimada'})[o.estatus]||o.estatus;

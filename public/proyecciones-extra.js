@@ -784,7 +784,7 @@
       var labor = Math.round((parseFloat(entry.days) || 0) * daily);
       var crewC = Math.round(labor + (parseFloat(entry.mat) || 0) + (parseFloat(entry.extra) || 0));
       var diff = Math.round(provG - crewC);
-      var visitsCount = Array.isArray(u.visitas) ? u.visitas.length : 0;
+      var visitsCount = typeof parseRealVisitas === 'function' ? parseRealVisitas(u).length : (Array.isArray(u.visitas) ? u.visitas.length : 0);
 
       return '<tr data-uda="' + esc(u.uda) + '" class="' + (isChecked ? 'srv-row-on' : '') + '">' +
         '<td style="text-align:center"><input type="checkbox" class="srv-chk" aria-label="Incluir servicio" ' + (isChecked ? 'checked' : '') + '></td>' +

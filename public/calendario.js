@@ -26,6 +26,7 @@
     selectedISO: formatDateISO(TODAY),
     mode: 'grid', // 'grid' | 'agenda'
     enabledTypes: { OBRA: true, LIMITE: true, VISITA: true, CERT: true, COBRO: true },
+    overdueOpen: false,
     wired: false
   };
 
@@ -174,24 +175,41 @@
         });
       }
 
+      var sMeta = typeof getUdaScheduleMeta === 'function' ? getUdaScheduleMeta(u) : { hCertProg: u.hCertProg || '', hIni: u.hIni || '', certReagenda: false, certMotivo: '' };
+      var certDone = !!u.fVisitaCert || !!u.fCert;
+      var waitingReagenda = !certDone && !!sMeta.certReagenda;
+
       // 1. Certificaciones y llegada
       if (u.fAsig) {
         pushEv(u.fAsig, 'CERT', 'Llegada', 'Llegó UDA · ' + u.sucursal, u.desc, false);
       }
       if (u.fCertProg) {
-        var certDone = !!u.fVisitaCert || !!u.fCert;
-        var certTime = u.hCertProg || '';
+        var certTime = sMeta.hCertProg || '';
         var certTLbl = formatTimeLabel(certTime);
-        var certBaseBadge = certDone ? 'Cert. lista' : 'Visita cert.';
+        var certBaseBadge = certDone ? 'Cert. lista' : (waitingReagenda ? 'Por reagendar' : 'Visita cert.');
+        var certDetail = certDone
+          ? 'Visita de certificación ya atendida'
+          : (waitingReagenda
+              ? ('Esperando reagendación' + (sMeta.certMotivo ? (' · ' + sMeta.certMotivo) : ''))
+              : 'Programada para levantamiento / certificación');
         pushEv(
           u.fCertProg,
-          'VISITA',
+          waitingReagenda ? 'CERT' : 'VISITA',
           certTLbl ? (certTLbl + ' · ' + certBaseBadge) : certBaseBadge,
-          'Visita certificación · ' + u.sucursal,
-          certDone ? 'Visita de certificación ya atendida' : 'Programada para levantamiento / certificación',
-          !certDone && u.fCertProg < todayISO,
+          (waitingReagenda ? 'Por reagendar certificación · ' : 'Visita certificación · ') + u.sucursal,
+          certDetail,
+          !certDone && !waitingReagenda && u.fCertProg < todayISO,
           '',
           certTime
+        );
+      } else if (waitingReagenda && u.fAsig) {
+        pushEv(
+          u.fAsig,
+          'CERT',
+          'Por reagendar',
+          'Por reagendar certificación · ' + u.sucursal,
+          'Esperando reagendación' + (sMeta.certMotivo ? (' · ' + sMeta.certMotivo) : ''),
+          false
         );
       }
       if (u.fVisitaCert && u.fVisitaCert !== u.fCertProg) {
@@ -199,7 +217,7 @@
       }
       if (u.fCert) {
         pushEv(u.fCert, 'CERT', 'Cert. enviada', 'Certificación enviada · ' + u.sucursal, u.desc, false);
-      } else if (u.fAsig && !done) {
+      } else if (u.fAsig && !done && !waitingReagenda) {
         var slaCert = u.slaCert === 0 ? 0 : (u.slaCert || globalCert);
         if (slaCert > 0) {
           var dAsig = parseDate(u.fAsig);
@@ -223,20 +241,19 @@
       }
 
       // 2. Visitas previas o administrativas registradas en el arreglo u.visitas
-      if (Array.isArray(u.visitas)) {
-        u.visitas.forEach(function (v) {
-          if (v && v.f) {
-            var tLbl = formatTimeLabel(v.h || '');
-            var badgeTxt = tLbl ? (tLbl + ' · Visita') : 'Visita';
-            pushEv(v.f, 'VISITA', badgeTxt, 'Visita · ' + u.sucursal, v.n ? ('Nota: ' + v.n) : u.desc, false, '', v.h || '');
-          }
-        });
-      }
+      var realVis = typeof parseRealVisitas === 'function' ? parseRealVisitas(u) : (Array.isArray(u.visitas) ? u.visitas : []);
+      realVis.forEach(function (v) {
+        if (v && v.f) {
+          var tLbl = formatTimeLabel(v.h || '');
+          var badgeTxt = tLbl ? (tLbl + ' · Visita') : 'Visita';
+          pushEv(v.f, 'VISITA', badgeTxt, 'Visita · ' + u.sucursal, v.n ? ('Nota: ' + v.n) : u.desc, false, '', v.h || '');
+        }
+      });
 
       // 3. Inicio y término de obra
       if (u.fIni) {
         var spanEnd = u.fFin || u.fLim || '';
-        var iniTime = u.hIni || '';
+        var iniTime = sMeta.hIni || '';
         var iniTLbl = formatTimeLabel(iniTime);
         pushEv(u.fIni, 'OBRA', iniTLbl ? (iniTLbl + ' · Inicio obra') : 'Inicio obra', 'Inicio de obra · ' + u.sucursal, u.desc, false, spanEnd, iniTime);
       }
@@ -372,17 +389,76 @@
     }).join('');
   }
 
-  function renderCalendarKpis(monthEvents, activeWorks, overdueAll) {
+  function renderCalendarKpis(monthEvents, activeWorks, overdueEvents) {
     var host = el('cal-kpis');
     if (!host) return;
+    var overdueAll = overdueEvents.length;
     var visits = monthEvents.filter(function (e) { return e.type === 'VISITA'; }).length;
     var limits = monthEvents.filter(function (e) { return e.type === 'LIMITE'; }).length;
+    var activeCls = calState.overdueOpen ? ' is-open' : '';
+    var hasAlertCls = overdueAll > 0 ? ' has-alerts' : '';
     host.innerHTML =
       '<span>En obra / activas:<b style="color:var(--blue)">' + activeWorks + '</b></span>' +
       '<span>Visitas del mes:<b style="color:#0D8A8C">' + visits + '</b></span>' +
       '<span>Compromisos del mes:<b>' + limits + '</b></span>' +
-      '<span>Alertas vencidas:<b style="color:' + (overdueAll > 0 ? 'var(--red)' : 'var(--green)') + '">' + overdueAll + '</b></span>';
+      '<button type="button" class="cal-kpi-btn' + activeCls + hasAlertCls + '" onclick="calToggleOverduePanel()" title="Clic para ver cuáles asignaciones están vencidas" aria-expanded="' + calState.overdueOpen + '">' +
+        'Alertas vencidas:<b style="color:' + (overdueAll > 0 ? 'var(--red)' : 'var(--green)') + '">' + overdueAll + '</b>' +
+        '<i class="fa-solid fa-chevron-down"></i>' +
+      '</button>';
+
+    renderOverdueDrawerPanel(overdueEvents);
   }
+
+  function renderOverdueDrawerPanel(overdueEvents) {
+    var panel = el('cal-overdue-panel');
+    if (!panel) return;
+    if (!calState.overdueOpen) {
+      panel.classList.add('hidden');
+      panel.innerHTML = '';
+      return;
+    }
+    panel.classList.remove('hidden');
+    if (!overdueEvents.length) {
+      panel.innerHTML =
+        '<div class="cal-ov-head">' +
+          '<strong>Alertas vencidas (0)</strong>' +
+          '<button type="button" class="btn btn-line btn-xs" onclick="calToggleOverduePanel()">Cerrar</button>' +
+        '</div>' +
+        '<div class="cal-ov-empty">Todo al día: no tienes visitas, certificaciones ni compromisos vencidos con los filtros actuales.</div>';
+      return;
+    }
+
+    var todayObj = TODAY;
+    panel.innerHTML =
+      '<div class="cal-ov-head">' +
+        '<div>' +
+          '<strong>Alertas vencidas (' + overdueEvents.length + ')</strong>' +
+          '<span>Haz clic en cualquiera para abrir la UDA, reprogramarla o marcarla como esperando reagendación.</span>' +
+        '</div>' +
+        '<button type="button" class="btn btn-line btn-xs" onclick="calToggleOverduePanel()">Ocultar</button>' +
+      '</div>' +
+      '<div class="cal-ov-grid">' +
+        overdueEvents.map(function (ev) {
+          var dEv = parseDate(ev.date);
+          var lateDays = dEv ? Math.max(1, Math.round((todayObj - dEv) / 86400000)) : 1;
+          var cleanBadge = ev.time ? ev.badge.replace(/^\d{1,2}:\d{2}\s*[ap]\.\s*m\.\s*·\s*/i, '') : ev.badge;
+          return '<button type="button" class="cal-ov-card" data-cal-uda="' + esc(ev.uda) + '">' +
+            '<div class="cal-ov-top">' +
+              '<span class="pill pill-red">' + esc(cleanBadge) + ' · hace ' + lateDays + ' d</span>' +
+              '<span class="cal-ov-date">' + esc(formatShort(ev.date)) + (ev.timeLabel ? (' · ' + esc(ev.timeLabel)) : '') + '</span>' +
+            '</div>' +
+            '<strong>' + esc(ev.sucursal) + '</strong>' +
+            '<small>CR ' + esc(ev.cr || 'S/N') + ' · ' + esc(ev.region) + (ev.encargado ? (' · ' + esc(ev.encargado)) : '') + '</small>' +
+            '<p>' + esc(ev.detail) + '</p>' +
+          '</button>';
+        }).join('') +
+      '</div>';
+  }
+
+  window.calToggleOverduePanel = function () {
+    calState.overdueOpen = !calState.overdueOpen;
+    renderCalendarioView();
+  };
 
   function renderMonthGrid(byDate) {
     var grid = el('cal-days-grid');
@@ -721,10 +797,10 @@
     var monthPrefix = calState.year + '-' + pad(calState.month + 1);
     var monthEvents = allEvents.filter(function (ev) { return ev.date.startsWith(monthPrefix); });
     var activeWorks = countActiveWorksInMonth(monthPrefix, regVal, encVal);
-    var overdueAll = allEvents.filter(function (ev) { return ev.urgent && ev.date < formatDateISO(TODAY); }).length;
+    var overdueEvents = allEvents.filter(function (ev) { return ev.urgent && ev.date < formatDateISO(TODAY); });
 
     renderTypeChips(monthEvents);
-    renderCalendarKpis(monthEvents, activeWorks, overdueAll);
+    renderCalendarKpis(monthEvents, activeWorks, overdueEvents);
     renderTodayVisitsStrip(allEvents);
 
     if (calState.mode === 'grid') renderMonthGrid(byDate);
