@@ -658,6 +658,11 @@
     if (!root) return;
     calState.wired = true;
 
+    var btnModeGrid = el('cal-mode-grid');
+    var btnModeAgenda = el('cal-mode-agenda');
+    if (btnModeGrid) btnModeGrid.addEventListener('click', function (e) { e.preventDefault(); window.calSetViewMode('grid'); });
+    if (btnModeAgenda) btnModeAgenda.addEventListener('click', function (e) { e.preventDefault(); window.calSetViewMode('agenda'); });
+
     root.addEventListener('click', function (e) {
       var chip = e.target.closest('[data-cal-type]');
       if (chip) {
@@ -764,14 +769,21 @@
     }
   };
 
-  window.calSetViewMode = function (mode) {
-    calState.mode = mode === 'agenda' ? 'agenda' : 'grid';
+  function syncCalModeDom() {
+    var isAg = calState.mode === 'agenda';
+    var root = el('view-calendario');
     var bGrid = el('cal-mode-grid'), bAg = el('cal-mode-agenda');
     var wGrid = el('cal-grid-wrap'), wAg = el('cal-agenda-wrap');
-    if (bGrid) bGrid.classList.toggle('on', calState.mode === 'grid');
-    if (bAg) bAg.classList.toggle('on', calState.mode === 'agenda');
-    if (wGrid) wGrid.classList.toggle('hidden', calState.mode !== 'grid');
-    if (wAg) wAg.classList.toggle('hidden', calState.mode !== 'agenda');
+    if (root) root.setAttribute('data-cal-mode', calState.mode);
+    if (bGrid) { bGrid.classList.toggle('on', !isAg); bGrid.setAttribute('aria-pressed', String(!isAg)); }
+    if (bAg)   { bAg.classList.toggle('on', isAg);   bAg.setAttribute('aria-pressed', String(isAg)); }
+    if (wGrid) wGrid.classList.toggle('hidden', isAg);
+    if (wAg)   wAg.classList.toggle('hidden', !isAg);
+  }
+
+  window.calSetViewMode = function (mode) {
+    calState.mode = mode === 'agenda' ? 'agenda' : 'grid';
+    syncCalModeDom();
     renderCalendarioView();
   };
 
@@ -803,6 +815,7 @@
     renderCalendarKpis(monthEvents, activeWorks, overdueEvents);
     renderTodayVisitsStrip(allEvents);
 
+    syncCalModeDom();
     if (calState.mode === 'grid') renderMonthGrid(byDate);
     else renderAgendaMode(monthEvents);
 
