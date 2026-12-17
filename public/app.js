@@ -2184,11 +2184,7 @@ function buildUdaTimelineMarkup(u, overrideComment) {
 
     const fmtT = hhmm => {
         if (!hhmm || !/^\d{2}:\d{2}$/.test(hhmm)) return '';
-        const [hh, mm] = hhmm.split(':');
-        let h = parseInt(hh, 10);
-        const ap = h >= 12 ? 'p.m.' : 'a.m.';
-        h = h % 12 || 12;
-        return `${h}:${mm} ${ap}`;
+        return `${hhmm} hrs`;
     };
 
     if (u.fAsig) items.push({ date: u.fAsig, sort: u.fAsig + ' 00:00', label: 'Llegada del correo', sub: '', tone: 'done' });

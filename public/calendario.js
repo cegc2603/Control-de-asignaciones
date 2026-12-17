@@ -35,23 +35,11 @@
   function isoOf(y, m, d) { return y + '-' + pad(m + 1) + '-' + pad(d); }
   function formatTimeLabel(hhmm) {
     if (!hhmm || !/^\d{2}:\d{2}$/.test(hhmm)) return '';
-    var parts = hhmm.split(':');
-    var h = parseInt(parts[0], 10);
-    var m = parts[1];
-    var ampm = h >= 12 ? 'p. m.' : 'a. m.';
-    var h12 = h % 12;
-    if (h12 === 0) h12 = 12;
-    return h12 + ':' + m + ' ' + ampm;
+    return hhmm;
   }
   function splitTimeParts(hhmm) {
     if (!hhmm || !/^\d{2}:\d{2}$/.test(hhmm)) return null;
-    var parts = hhmm.split(':');
-    var h = parseInt(parts[0], 10);
-    var m = parts[1];
-    var ampm = h >= 12 ? 'p. m.' : 'a. m.';
-    var h12 = h % 12;
-    if (h12 === 0) h12 = 12;
-    return { hm: h12 + ':' + m, ampm: ampm };
+    return { hm: hhmm, ampm: 'hrs' };
   }
 
   var STATE_TIMEZONE_MAP = {
@@ -159,7 +147,7 @@
     var timeHtml = tp
       ? ('<div class="cal-tl-time has-time"><strong>' + esc(tp.hm) + '</strong><span>' + esc(tp.ampm) + '</span></div>')
       : '<div class="cal-tl-time all-day"><span>Todo el</span><span>día</span></div>';
-    var badgeClean = ev.time ? ev.badge.replace(/^\d{1,2}:\d{2}\s*[ap]\.\s*m\.\s*·\s*/i, '') : ev.badge;
+    var badgeClean = ev.time ? ev.badge.replace(/^\d{1,2}:\d{2}(?:\s*(?:[ap]\.\s*m\.|hrs?))?\s*·\s*/i, '') : ev.badge;
     var metaParts = [];
     if (ev.cr) metaParts.push('CR ' + ev.cr);
     if (ev.region) metaParts.push(ev.region);
@@ -200,7 +188,7 @@
         visits.map(function (ev) {
           var dayLbl = ev.date === todayISO ? 'Hoy' : 'Mañana';
           var tp = splitTimeParts(ev.time);
-          var timeTag = tp ? (tp.hm + ' ' + tp.ampm) : 'Sin hora';
+          var timeTag = tp ? (tp.hm + ' hrs') : 'Sin hora';
           var mUrl = mapsUrlOf(ev.direccion);
           return '<div class="cal-ts-card" data-cal-uda="' + esc(ev.uda) + '" role="button" tabindex="0">' +
             '<div class="cal-ts-top-line">' +
@@ -586,7 +574,7 @@
         overdueEvents.map(function (ev) {
           var dEv = parseDate(ev.date);
           var lateDays = dEv ? Math.max(1, Math.round((todayObj - dEv) / 86400000)) : 1;
-          var cleanBadge = ev.time ? ev.badge.replace(/^\d{1,2}:\d{2}\s*[ap]\.\s*m\.\s*·\s*/i, '') : ev.badge;
+          var cleanBadge = ev.time ? ev.badge.replace(/^\d{1,2}:\d{2}(?:\s*(?:[ap]\.\s*m\.|hrs?))?\s*·\s*/i, '') : ev.badge;
           return '<button type="button" class="cal-ov-card" data-cal-uda="' + esc(ev.uda) + '">' +
             '<div class="cal-ov-top">' +
               '<span class="pill pill-red">' + esc(cleanBadge) + ' · hace ' + lateDays + ' d</span>' +
@@ -788,7 +776,7 @@
       } else {
         upHost.innerHTML = alerts.map(function (ev) {
           var upTime = ev.timeLabel ? ('<small class="cal-up-time">' + esc(ev.timeLabel) + '</small>') : '';
-          var upBadge = ev.time ? ev.badge.replace(/^\d{1,2}:\d{2}\s*[ap]\.\s*m\.\s*·\s*/i, '') : ev.badge;
+          var upBadge = ev.time ? ev.badge.replace(/^\d{1,2}:\d{2}(?:\s*(?:[ap]\.\s*m\.|hrs?))?\s*·\s*/i, '') : ev.badge;
           return '<div class="cal-up-row' + (ev.urgent ? ' is-urgent' : '') + '" data-cal-uda="' + esc(ev.uda) + '" role="button" tabindex="0">' +
             '<div class="cal-up-date">' + esc(formatShort(ev.date)) + upTime + '</div>' +
             '<div class="cal-up-info">' +

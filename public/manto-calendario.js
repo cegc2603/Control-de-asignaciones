@@ -41,16 +41,11 @@
   }
   function splitTimeParts(hhmm) {
     if (!hhmm || !/^\d{2}:\d{2}$/.test(hhmm)) return null;
-    var parts = hhmm.split(':');
-    var h = parseInt(parts[0], 10);
-    var m = parts[1];
-    var ampm = h >= 12 ? 'p. m.' : 'a. m.';
-    var h12 = h % 12 || 12;
-    return { hm: h12 + ':' + m, ampm: ampm };
+    return { hm: hhmm, ampm: 'hrs' };
   }
   function formatTimeLabel(hhmm) {
-    var tp = splitTimeParts(hhmm);
-    return tp ? (tp.hm + ' ' + tp.ampm) : '';
+    if (!hhmm || !/^\d{2}:\d{2}$/.test(hhmm)) return '';
+    return hhmm;
   }
   function formatLongDateES(isoStr) {
     var d = parseDate(isoStr);
