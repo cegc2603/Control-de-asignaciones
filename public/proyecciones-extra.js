@@ -793,7 +793,7 @@
           '<div class="srv-desc" title="' + esc(u.desc) + '">' + esc(u.desc) + '</div>' +
           (visitsCount > 0 ? '<span class="pill pill-aqua" style="margin-top:3px">' + visitsCount + ' visita(s) previas</span>' : '') +
         '</td>' +
-        '<td><span class="pill pill-gray">' + esc(u.estatus) + '</span></td>' +
+        '<td><span class="pill pill-gray">' + esc(typeof displayStatus === 'function' ? displayStatus(u.estatus) : u.estatus) + '</span></td>' +
         '<td><b>' + mxn(Math.round(vIva)) + '</b></td>' +
         '<td>' +
           '<b style="color:var(--red)">' + mxn(Math.round(provG)) + '</b>' +

@@ -67,17 +67,23 @@ function normalizeUda(u) { return Core.normalizeUdaRecord(u); }
 const ESTATUS_CANCEL = ['Cancelada', 'Desestimada'];
 const ESTATUS_DONE = ['Por cobrar', 'Pagada'];
 const ESTATUS_INFO = {
-    'Por certificar': 'Llegó la UDA. Falta mandar certificación y cotización (7 días naturales).',
-    'Esperando VoBo': 'Certificación enviada. Esperando la luz verde por escrito del supervisor.',
-    'Por programar': 'Ya hay VoBo escrito. Falta mandar accesos con INEs (48 h antes) y fecha de inicio.',
-    'En obra': 'Trabajos en ejecución. La sucursal debe operar el lunes; guarda evidencia fotográfica.',
-    'En cierre': 'Obra terminada. 7 días naturales para el cierre administrativo.',
-    'Por cobrar': 'Cierre entregado. Falta la factura o que caiga el pago (hasta 4 meses).',
-    'Pagada': 'Pago recibido.',
-    'En pausa': 'Stand by por BBVA o por el cliente.',
+    'Por certificar': 'Falta enviar certificación.',
+    'Esperando VoBo': 'Esperando VoBo escrito del supervisor.',
+    'Por programar': 'Falta programar inicio y accesos.',
+    'En obra': 'Trabajos en ejecución.',
+    'En cierre': 'Obra terminada · pendiente enviar cierre (10 días).',
+    'Por cobrar': 'Cierre entregado.',
+    'Pagada': 'Cierre entregado.',
+    'En pausa': 'En espera por BBVA o cliente.',
     'Cancelada': 'Cancelada por el banco.',
-    'Desestimada': 'Desestimada por gestión interna de BBVA.'
+    'Desestimada': 'Desestimada por gestión interna.'
 };
+
+function displayStatus(st) {
+    if (st === 'Por cobrar' || st === 'Pagada' || st === 'Completado' || st === 'Completada') return 'Completada';
+    return st || '';
+}
+window.displayStatus = displayStatus;
 
 function migrarEstatus(o) {
     switch (o.estatus) {
@@ -231,7 +237,7 @@ function renderMiniGanttInto(containerId, list, isCancelledList) {
             <div class="mg-row" onclick="openDrawerByUda('${u.uda}')" role="button" tabindex="0">
                 <div class="mg-left">
                     <div class="mg-suc">${escapeText(u.sucursal)} <small>${escapeText(DocTools.stateName(u.region))}</small></div>
-                    <div class="mg-meta">${escapeText(u.uda)} · <span class="${statusClass(u.estatus)}">${escapeText(u.estatus)}</span></div>
+                    <div class="mg-meta">${escapeText(u.uda)} · <span class="${statusClass(u.estatus)}">${escapeText(displayStatus(u.estatus))}</span></div>
                 </div>
                 <div class="mg-track">
                     <div class="bar-m ${barCls}" style="left:${startPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%" title="${escapeText(u.sucursal)} · ${dateTxt}">
@@ -253,21 +259,10 @@ function renderMiniGanttInto(containerId, list, isCancelledList) {
 }
 
 function renderCompletadasView() {
-    const allComp = udas.filter(u => ['Completado', 'Completada', 'Pagada', 'Por cobrar'].includes(u.estatus));
-    const isPaid = u => u.estatus === 'Pagada' || !!u.fPago;
-    const cntPag = allComp.filter(isPaid).length;
-    const cntCob = allComp.length - cntPag;
-
+    const comp = udas.filter(u => ['Completado', 'Completada', 'Pagada', 'Por cobrar'].includes(u.estatus));
     const tabsEl = document.getElementById('comp-filter-tabs');
-    if (tabsEl) {
-        tabsEl.innerHTML = [
-            ['ALL', 'Todas', allComp.length],
-            ['COBRO', 'Por cobrar', cntCob],
-            ['PAGADA', 'Pagadas', cntPag]
-        ].map(([k, lbl, n]) => `<button type="button" class="${compSubFilter === k ? 'on' : ''}" onclick="setCompletadasFilter('${k}')">${lbl}<b>${n}</b></button>`).join('');
-    }
+    if (tabsEl) tabsEl.innerHTML = '';
 
-    const comp = allComp.filter(u => compSubFilter === 'ALL' ? true : (compSubFilter === 'PAGADA' ? isPaid(u) : !isPaid(u)));
     document.getElementById('comp-kpi-count').textContent = comp.length;
     let vTotIva = 0, gTot = 0;
 
@@ -278,7 +273,7 @@ function renderCompletadasView() {
         const utilIva = Math.round((ventaIva - uG) * 100) / 100;
         vTotIva += ventaIva;
         gTot += uG;
-        const docsCount = [u.accesos, u.cert, u.caratula, u.actaIni, u.actaEnt, u.ppt].filter(Boolean).length;
+        const docsCount = [u.vobo, u.accesos, u.cert, u.caratula, u.actaIni, u.actaEnt, u.ppt].filter(Boolean).length;
 
         return `
             <tr onclick="openDrawerByUda('${u.uda}')">
@@ -288,9 +283,9 @@ function renderCompletadasView() {
                 <td>${escapeText(u.desc)}</td>
                 <td>${escapeText(u.prov || '---')}</td>
                 <td>${u.fFin ? formatShort(u.fFin) : '---'}</td>
-                <td><span class="pill ${docsCount===6?'pill-green':'pill-amber'}">${docsCount}/6 docs</span></td>
-                <td>${u.fFact ? formatShort(u.fFact) : '---'}</td>
-                <td>${u.fPago ? formatShort(u.fPago) : 'Pendiente (120d)'}</td>
+                <td><span class="pill ${docsCount===7?'pill-green':'pill-amber'}">${docsCount}/7 docs</span></td>
+                <td></td>
+                <td></td>
                 <td>$${ventaNet.toLocaleString('es-MX', {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
                 <td><b>$${ventaIva.toLocaleString('es-MX', {minimumFractionDigits:2, maximumFractionDigits:2})}</b></td>
                 <td style="color:var(--red)">$${uG.toLocaleString('es-MX', {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
@@ -422,7 +417,7 @@ function renderGastosView() {
                 <td><b>${i.uda}</b></td>
                 <td><b>${escapeText(i.sucursal)}</b></td>
                 <td>${i.cr}</td>
-                <td><span class="pill pill-gray">${i.estatus}</span></td>
+                <td><span class="pill pill-gray">${escapeText(displayStatus(i.estatus))}</span></td>
                 <td>$${prov.toLocaleString('es-MX', {maximumFractionDigits:2})}</td>
                 <td>$${herr.toLocaleString('es-MX', {maximumFractionDigits:2})}</td>
                 <td>$${mat.toLocaleString('es-MX', {maximumFractionDigits:2})}</td>
@@ -490,7 +485,7 @@ function renderGastoUdaOptions(query) {
             <div class="uda-opt-meta">
                 <span>CR: ${escapeText(u.cr)}</span>
                 <span>·</span>
-                <span>Estatus: ${escapeText(u.estatus)}</span>
+                <span>Estatus: ${escapeText(displayStatus(u.estatus))}</span>
                 ${u.prov ? `<span>· Prov: ${escapeText(u.prov)}</span>` : ''}
             </div>
         </div>
@@ -724,17 +719,107 @@ function toggleCertReagenda() {
     const on = !!document.getElementById('edit-cert-reagenda')?.checked;
     document.getElementById('wrap-cert-reagenda-motivo')?.classList.toggle('hidden', !on);
 }
+function setDrawerStatusSmart(nextStatus) {
+    const sel = document.getElementById('edit-estatus');
+    if (!sel || sel.disabled) return;
+    if (['Cancelada', 'Desestimada'].includes(sel.value)) return;
+    // Asegurar que la opción exista (por si estaba en Pagada legacy y pasa a Por cobrar)
+    if ([...sel.options].some(o => o.value === nextStatus)) {
+        sel.value = nextStatus;
+        showEstatusHint();
+        if (typeof updateDrawerHeaderStatus === 'function') updateDrawerHeaderStatus();
+    }
+}
+
 function onToggleCierreEnviado() {
     const on = !!document.getElementById('edit-cierre-enviado')?.checked;
+    const sel = document.getElementById('edit-estatus');
+    const fFinEl = document.getElementById('edit-f-fin');
     if (on) {
         ['chk-vobo', 'chk-accesos', 'chk-cert', 'chk-caratula', 'chk-actaini', 'chk-actaent', 'chk-ppt'].forEach(id => {
             const box = document.getElementById(id);
             if (box && !box.disabled) box.checked = true;
         });
+        if (fFinEl && !fFinEl.readOnly && !fFinEl.disabled && !fFinEl.value) {
+            fFinEl.value = formatDateISO(TODAY);
+        }
+        if (sel && !['Cancelada', 'Desestimada', 'Pagada'].includes(sel.value)) {
+            setDrawerStatusSmart('Por cobrar');
+        }
         if (typeof updateDrawerChecklistMeter === 'function') updateDrawerChecklistMeter();
+    } else if (sel && (sel.value === 'Por cobrar' || sel.value === 'Pagada')) {
+        setDrawerStatusSmart((fFinEl && fFinEl.value) ? 'En cierre' : 'En obra');
+    }
+}
+
+function autoSyncDrawerFlow(source) {
+    const sel = document.getElementById('edit-estatus');
+    if (!sel || sel.disabled) return;
+    const cur = sel.value;
+    if (['En pausa', 'Cancelada', 'Desestimada'].includes(cur) && source !== 'estatus') return;
+
+    const fCert = document.getElementById('edit-f-cert')?.value || '';
+    const fCot = document.getElementById('edit-f-cot')?.value || '';
+    const alcPend = !!document.getElementById('edit-alcances')?.checked;
+    const fIni = document.getElementById('edit-f-ini')?.value || '';
+    const fFin = document.getElementById('edit-f-fin')?.value || '';
+    const voboOn = !!document.getElementById('chk-vobo')?.checked;
+    const cierreOn = !!document.getElementById('edit-cierre-enviado')?.checked;
+
+    if (source === 'estatus') {
+        if (cur === 'Por cobrar' || cur === 'Pagada') {
+            const cEl = document.getElementById('edit-cierre-enviado');
+            if (cEl && !cEl.disabled && !cEl.checked) {
+                cEl.checked = true;
+                onToggleCierreEnviado();
+            }
+        }
+        return;
+    }
+
+    if (source === 'fCert' && fCert) {
+        const chkCert = document.getElementById('chk-cert');
+        if (chkCert && !chkCert.disabled) chkCert.checked = true;
+        const reag = document.getElementById('edit-cert-reagenda');
+        if (reag && !reag.disabled && reag.checked) { reag.checked = false; toggleCertReagenda(); }
+        if (typeof updateDrawerChecklistMeter === 'function') updateDrawerChecklistMeter();
+    }
+
+    if (source === 'fVisitaCert' && document.getElementById('edit-f-visita-cert')?.value) {
+        const reag = document.getElementById('edit-cert-reagenda');
+        if (reag && !reag.disabled && reag.checked) { reag.checked = false; toggleCertReagenda(); }
+    }
+
+    if (cierreOn) {
+        if (cur !== 'Por cobrar' && cur !== 'Pagada') setDrawerStatusSmart('Por cobrar');
+        return;
+    }
+
+    if (source === 'fFin') {
+        if (fFin && ['Por certificar', 'Esperando VoBo', 'Por programar', 'En obra'].includes(cur)) {
+            setDrawerStatusSmart('En cierre');
+        } else if (!fFin && cur === 'En cierre') {
+            setDrawerStatusSmart(fIni ? 'En obra' : 'Por programar');
+        }
+        return;
+    }
+
+    if (source === 'fIni' && fIni && ['Por certificar', 'Esperando VoBo', 'Por programar'].includes(cur)) {
+        setDrawerStatusSmart('En obra');
+        return;
+    }
+
+    if (source === 'vobo' && voboOn && ['Por certificar', 'Esperando VoBo'].includes(cur)) {
+        setDrawerStatusSmart('Por programar');
+        return;
+    }
+
+    if ((source === 'fCert' || source === 'fCot') && cur === 'Por certificar' && fCert && (!alcPend || fCot)) {
+        setDrawerStatusSmart(voboOn ? 'Por programar' : 'Esperando VoBo');
     }
 }
 window.onToggleCierreEnviado = onToggleCierreEnviado;
+window.autoSyncDrawerFlow = autoSyncDrawerFlow;
 window.getUdaScheduleMeta = getUdaScheduleMeta;
 window.parseRealVisitas = parseRealVisitas;
 window.isMetaVisitEntry = isMetaVisitEntry;
@@ -916,7 +1001,7 @@ function computePhases(u) {
     if (cancelled) {
         note = '';
     } else if (done) {
-        note = dPago ? 'Pagada' : (!slaPay ? 'Pago sin plazo definido' : dFact ? `Pago est. ${fmtD(payEnd)}` : 'Falta factura');
+        note = (!slaPay && (dFact || dPago || u.slaPay === 0)) ? 'Pago sin plazo definido' : 'Cierre enviado';
     } else if (waitingReagenda) {
         note = 'Por reagendar cert.' + (schedMeta.certMotivo ? ' · ' + schedMeta.certMotivo : '');
         tone = 'warn';
@@ -944,7 +1029,7 @@ function computePhases(u) {
         if (n < 0) { note = `Cierre vencido ${-n} d`; tone = 'late'; }
         else { note = `Cierre vence en ${n} d`; tone = n <= 2 ? 'warn' : ''; }
     } else {
-        note = dPago ? 'Pagada' : 'Esperando pago';
+        note = 'Cierre completo';
     }
 
     return {
@@ -1874,9 +1959,11 @@ function renderAll() {
     list.forEach(u => {
         const isExp = !!expandedRows[u.uda];
         const info = computePhases(u);
-        const docFlags = [u.accesos, u.cert, u.caratula, u.actaIni, u.actaEnt, u.ppt];
+        const docFlags = [u.vobo, u.accesos, u.cert, u.caratula, u.actaIni, u.actaEnt, u.ppt];
         const docsCount = docFlags.filter(Boolean).length;
         const isDim = ESTATUS_CANCEL.includes(u.estatus);
+        const uiPhases = info.phases.filter(p => !String(p.cls || '').startsWith('p-pay'));
+        const stLabel = displayStatus(u.estatus);
 
         const shortNote = compactStatusNote(u, info);
         const stateStr = DocTools.stateName(u.region) || '';
@@ -1894,15 +1981,15 @@ function renderAll() {
                         <div class="t">${escapeText(u.sucursal)}</div>
                         <div class="u-line">${metaSub ? `<span class="u">${escapeText(metaSub)}</span>` : ''}${badgeHtml}</div>
                     </div>
-                    <div class="st ${statusClass(u.estatus)}" title="${escapeText(u.estatus)}${info.note ? ' · ' + info.note : ''}">
-                        <div class="l"><i></i><span>${escapeText(u.estatus)}</span></div>
+                    <div class="st ${statusClass(u.estatus)}" title="${escapeText(stLabel)}${info.note ? ' · ' + info.note : ''}">
+                        <div class="l"><i></i><span>${escapeText(stLabel)}</span></div>
                         ${shortNote ? `<div class="note ${info.tone}">${escapeText(shortNote)}</div>` : ''}
                     </div>
-                    <div class="docs" title="Documentos cumplidos: ${docsCount}/6">
+                    <div class="docs" title="Documentos cumplidos: ${docsCount}/7">
                         <div class="ticks">${docFlags.map(f => `<i class="${f ? 'on' : ''}"></i>`).join('')}</div>
                     </div>
                 </div>
-                ${isExp ? info.phases.map(p => `
+                ${isExp ? uiPhases.map(p => `
                     <div class="sub${p.pending ? ' pend' : ''}">
                         <div class="n"><b class="${p.cls}"></b><span title="${p.name}">${p.name}</span></div>
                         <em>${p.status}</em>
@@ -1949,7 +2036,7 @@ function renderAll() {
         rightHtml += `
             <div class="grp${isDim ? ' dim' : ''}">
                 <div class="g-row${udas[selectedUdaIndex]?.uda===u.uda?' is-selected':''}" data-uda="${escapeText(u.uda)}">${barHtml}${visitDots(u, 15, 6.5, totalWidth)}</div>
-                ${isExp ? info.phases.map(p => {
+                ${isExp ? uiPhases.map(p => {
                     if (!p.start) return `<div class="g-sub"></div>`;
                     const rS = Math.floor((p.start - GANTT_START) / 86400000) * dayWidth;
                     const rE = rS + Math.max(2, Math.ceil((p.end - p.start) / 86400000)) * dayWidth;
@@ -2267,19 +2354,7 @@ function buildUdaTimelineMarkup(u, overrideComment) {
     }
 
     if (u.fFin) items.push({ date: u.fFin, sort: u.fFin + ' 17:00', label: 'Obra terminada', sub: '', tone: 'done' });
-    if (sMeta.cierreEnviado) items.push({ date: u.fFin || '', sort: (u.fFin || '9999-12-15') + ' 17:30', label: 'Cierre enviado', sub: 'Documentación completa', tone: 'done', dateText: 'Enviado' });
-
-    if (u.fFact) {
-        items.push({ date: u.fFact, sort: u.fFact + ' 18:00', label: 'Factura', sub: '', tone: 'done' });
-    } else if (u.fFin || isCompletedStatus(u.estatus)) {
-        items.push({ date: '', sort: '9999-12-20 00:00', label: 'Factura', sub: '', tone: 'warn', dateText: 'Pendiente' });
-    }
-
-    if (u.fPago) {
-        items.push({ date: u.fPago, sort: u.fPago + ' 19:00', label: 'Pago recibido', sub: '', tone: 'done' });
-    } else if (u.fFact) {
-        items.push({ date: '', sort: '9999-12-25 00:00', label: 'Pago', sub: '', tone: 'warn', dateText: 'Pendiente' });
-    }
+    if (sMeta.cierreEnviado) items.push({ date: u.fFin || '', sort: (u.fFin || '9999-12-15') + ' 17:30', label: 'Cierre enviado', sub: '', tone: 'done', dateText: 'Enviado' });
 
     items.sort((a, b) => a.sort.localeCompare(b.sort));
     const milestoneCount = items.length;
@@ -2382,7 +2457,7 @@ function openDrawer(idx) {
     document.getElementById('drawer-desc').textContent = u.desc;
     document.getElementById('edit-desc').value = u.desc || '';
 
-    document.getElementById('edit-estatus').value = u.estatus;
+    document.getElementById('edit-estatus').value = (u.estatus === 'Pagada' || u.estatus === 'Completado' || u.estatus === 'Completada') ? 'Por cobrar' : u.estatus;
     showEstatusHint();
     document.getElementById('edit-encargado').value = u.encargado || '';
     fillEncargados();
@@ -2419,7 +2494,7 @@ function openDrawer(idx) {
     const hIniEl = document.getElementById('edit-h-ini'); if (hIniEl) hIniEl.value = sMeta.hIni || '';
     document.getElementById('edit-f-lim').value = u.fLim || '';
     document.getElementById('edit-f-fin').value = u.fFin || '';
-    const cierreEnvEl = document.getElementById('edit-cierre-enviado'); if (cierreEnvEl) cierreEnvEl.checked = !!sMeta.cierreEnviado;
+    const cierreEnvEl = document.getElementById('edit-cierre-enviado'); if (cierreEnvEl) cierreEnvEl.checked = !!(sMeta.cierreEnviado || ['Por cobrar', 'Pagada', 'Completado', 'Completada'].includes(u.estatus));
     const fFactEl = document.getElementById('edit-f-fact');
     if (fFactEl) fFactEl.value = u.fFact || '';
     const fPagoEl = document.getElementById('edit-f-pago');
@@ -2528,7 +2603,11 @@ async function saveDrawerChanges() {
     const dirInput = document.getElementById('edit-direccion');
     if (dirInput) { const dirVal = dirInput.value.trim(); if (dirVal || 'direccion' in u) u.direccion = dirVal; }
     u.desc = document.getElementById('edit-desc').value.trim();
-    u.estatus = document.getElementById('edit-estatus').value;
+    const rawSelEst = document.getElementById('edit-estatus').value;
+    const cierreMarked = !!document.getElementById('edit-cierre-enviado')?.checked;
+    u.estatus = (cierreMarked && !['Cancelada', 'Desestimada'].includes(rawSelEst))
+        ? (udas[selectedUdaIndex]?.estatus === 'Pagada' && rawSelEst === 'Por cobrar' ? 'Pagada' : 'Por cobrar')
+        : rawSelEst;
     u.encargado = document.getElementById('edit-encargado').value.trim();
     u.tipo = document.getElementById('edit-tipo').value;
     u.fichero = document.getElementById('edit-fichero').value;
@@ -2712,7 +2791,7 @@ function generateEmailPreview() {
         body = `Estimado @${sup},\n\nCompartimos el Acta de Inicio de Obra y la evidencia fotográfica inicial para la asignación ${u.uda} en ${escapeText(u.sucursal)}.\n\nQuedamos atentos a cualquier comentario.`;
     } else {
         subj = `Cierre administrativo - ${u.uda} - ${escapeText(u.sucursal)}`;
-        body = `Estimado @${sup},\n\nEntregamos el expediente de Cierre Administrativo de la UDA ${u.uda} para la sucursal ${escapeText(u.sucursal)}:\n\n1. Reporte Fotográfico PPT\n2. Carátula Azul\n3. Acta de Inicio y Acta de Entrega firmadas\n\nQuedamos atentos a su validación para proceder con la factura.`;
+        body = `Estimado @${sup},\n\nEntregamos el expediente de Cierre Administrativo de la UDA ${u.uda} para la sucursal ${escapeText(u.sucursal)}:\n\n1. Reporte Fotográfico PPT\n2. Carátula Azul\n3. Acta de Inicio y Acta de Entrega firmadas\n\nQuedamos atentos a su validación y comentarios.`;
     }
 
     document.getElementById('preview-subject').textContent = subj;
@@ -2724,7 +2803,7 @@ function updateDrawerHeaderStatus() {
     const sel = document.getElementById('edit-estatus');
     if (!pill || !sel) return;
     const val = sel.value || '';
-    pill.textContent = val;
+    pill.textContent = displayStatus(val);
     pill.dataset.st = val;
 }
 

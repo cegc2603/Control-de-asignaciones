@@ -34,7 +34,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/app.css?v=20261216f">
-<link rel="stylesheet" href="/enterprise.css?v=20261217l">
+<link rel="stylesheet" href="/enterprise.css?v=20261217n">
 <meta name="robots" content="noindex,nofollow">
 </head>
 <body>
@@ -46,7 +46,7 @@
     <div class="login-brand-top">
       <div class="tag">ITS MAID · BBVA Contrato 3026000133</div>
       <h1>Control Operativo</h1>
-      <p>Plataforma empresarial de seguimiento de obra, cronograma maestro, cobranza y reportes técnicos.</p>
+      <p>Plataforma empresarial de seguimiento de obra, cronograma maestro, costos y reportes técnicos.</p>
     </div>
     <div class="login-preview-card" aria-hidden="true">
       <div class="lpc-head">
@@ -262,7 +262,7 @@
       <div class="left-head">
         <div class="h-name">Asignación</div>
         <div class="h-st">Estatus</div>
-        <div class="h-docs" title="Documentos cumplidos (6)">Docs</div>
+        <div class="h-docs" title="Documentos cumplidos (7)">Docs</div>
       </div>
       <div id="left-list" onscroll="syncScroll('left')"></div>
     </div>
@@ -283,7 +283,6 @@
       <span><i class="vdot-sw"></i>Visita previa a la obra</span>
       <span><i class="sw p-exec"></i>Obra</span>
       <span><i class="sw p-close"></i>Cierre</span>
-      <span><i class="sw p-pay"></i>Pago</span>
       <span><i class="sw p-late"></i>Vencida</span>
     </div>
     <div class="foot-right">
@@ -895,7 +894,7 @@
         </section>
       </div>
 
-      <section class="page-card proy-panel" style="flex:none">
+      <section class="page-card proy-panel hidden" style="flex:none">
         <div class="page-head">
           <div>
             <h3>Cobranza esperada por mes</h3>
@@ -1387,7 +1386,7 @@
           <div class="g3">
             <div class="f">
               <label for="edit-estatus">Estatus</label>
-              <select id="edit-estatus" onchange="showEstatusHint();if(typeof updateDrawerHeaderStatus==='function')updateDrawerHeaderStatus()">
+              <select id="edit-estatus" onchange="showEstatusHint();if(typeof updateDrawerHeaderStatus==='function')updateDrawerHeaderStatus();if(typeof autoSyncDrawerFlow==='function')autoSyncDrawerFlow('estatus')">
                 <optgroup label="Trámite">
                   <option value="Por certificar">Por certificar</option>
                   <option value="Esperando VoBo">Esperando VoBo</option>
@@ -1396,10 +1395,7 @@
                 <optgroup label="Obra">
                   <option value="En obra">En obra</option>
                   <option value="En cierre">En cierre</option>
-                </optgroup>
-                <optgroup label="Cobranza">
-                  <option value="Por cobrar">Por cobrar</option>
-                  <option value="Pagada">Pagada</option>
+                  <option value="Por cobrar">Completada</option>
                 </optgroup>
                 <optgroup label="Otros">
                   <option value="En pausa">En pausa</option>
@@ -1461,11 +1457,11 @@
             </div>
             <div class="f">
               <label for="edit-f-visita-cert"><i class="p-cert"></i>Visita realizada</label>
-              <input type="date" id="edit-f-visita-cert">
+              <input type="date" id="edit-f-visita-cert" onchange="if(typeof autoSyncDrawerFlow==='function')autoSyncDrawerFlow('fVisitaCert')">
             </div>
             <div class="f">
               <label for="edit-f-cert"><i class="p-cert"></i>Certificación enviada</label>
-              <input type="date" id="edit-f-cert">
+              <input type="date" id="edit-f-cert" onchange="if(typeof autoSyncDrawerFlow==='function')autoSyncDrawerFlow('fCert')">
               <p id="hint-cert-limit" class="note"></p>
             </div>
 
@@ -1488,7 +1484,7 @@
             </div>
             <div class="f span-all" id="wrap-cot">
               <label for="edit-f-cot"><i class="p-cot"></i>Cotización enviada</label>
-              <input type="date" id="edit-f-cot">
+              <input type="date" id="edit-f-cot" onchange="if(typeof autoSyncDrawerFlow==='function')autoSyncDrawerFlow('fCot')">
             </div>
 
             <div class="f span-all d-subbox">
@@ -1504,7 +1500,7 @@
             <div class="f">
               <label for="edit-f-ini"><i class="p-exec"></i>Inicio de obra</label>
               <div class="dt-row">
-                <input type="date" id="edit-f-ini" onchange="recalcDatesInDrawer(true)" aria-label="Fecha de inicio de obra">
+                <input type="date" id="edit-f-ini" onchange="recalcDatesInDrawer(true);if(typeof autoSyncDrawerFlow==='function')autoSyncDrawerFlow('fIni')" aria-label="Fecha de inicio de obra">
                 <input type="time" id="edit-h-ini" aria-label="Hora de inicio de obra" title="Hora (opcional)">
               </div>
             </div>
@@ -1514,14 +1510,14 @@
             </div>
             <div class="f">
               <label for="edit-f-fin"><i class="p-exec"></i>Obra terminada</label>
-              <input type="date" id="edit-f-fin">
+              <input type="date" id="edit-f-fin" onchange="if(typeof autoSyncDrawerFlow==='function')autoSyncDrawerFlow('fFin')">
             </div>
           </div>
 
           <div class="cierre-enviado-bar" id="cierre-enviado-bar">
             <label class="switch cierre-env-switch" style="margin:0">
               <input type="checkbox" id="edit-cierre-enviado" onchange="onToggleCierreEnviado()">
-              <span><b>Cierre enviado</b> (marca automáticamente los 7 documentos como completos y quita el pendiente del calendario)</span>
+              <span><b>Cierre enviado</b></span>
             </label>
           </div>
         </div>
@@ -1545,7 +1541,7 @@
 
           <div class="d-sublabel">Control de entrega</div>
           <div class="checks" onchange="if(typeof updateDrawerChecklistMeter==='function')updateDrawerChecklistMeter()">
-            <label class="chk"><input type="checkbox" id="chk-vobo"><span>VoBo Supervisor</span></label>
+            <label class="chk"><input type="checkbox" id="chk-vobo" onchange="if(typeof autoSyncDrawerFlow==='function')autoSyncDrawerFlow('vobo')"><span>VoBo Supervisor</span></label>
             <label class="chk"><input type="checkbox" id="chk-accesos"><span>Accesos + INEs</span></label>
             <label class="chk"><input type="checkbox" id="chk-cert"><span>Certificación + Fotos</span></label>
             <label class="chk"><input type="checkbox" id="chk-caratula"><span>Carátula Azul</span></label>
@@ -1556,7 +1552,7 @@
         </section>
 
         <section class="sec d-card" id="work-finance">
-          <div class="d-sec-head"><span class="d-step">05</span><h3>Importes y cobranza</h3></div>
+          <div class="d-sec-head"><span class="d-step">05</span><h3>Importes</h3></div>
           <div class="g2">
             <div class="f">
               <label for="edit-costo">Costo ($ MXN)</label>
@@ -1599,7 +1595,7 @@
                   <input type="number" min="1" max="730" step="1" id="edit-sla-close" oninput="recalcDatesInDrawer(false)">
                   <label class="deadline-indefinite"><input type="checkbox" id="edit-sla-close-indefinite" onchange="toggleIndefiniteDeadline('close')"><span>Sin plazo</span></label>
                 </div>
-                <div class="f">
+                <div class="f hidden">
                   <label for="edit-sla-pay"><i class="p-pay"></i>Pago (días)</label>
                   <input type="number" min="1" max="730" step="1" id="edit-sla-pay" oninput="recalcDatesInDrawer(false)">
                   <label class="deadline-indefinite"><input type="checkbox" id="edit-sla-pay-indefinite" onchange="toggleIndefiniteDeadline('pay')"><span>Sin plazo</span></label>
@@ -1925,13 +1921,13 @@
 
           <article class="rule-card r-green">
             <div class="rule-head">
-              <span class="rule-ic"><i class="fa-solid fa-file-invoice-dollar"></i></span>
+              <span class="rule-ic"><i class="fa-solid fa-check-circle"></i></span>
               <div>
-                <span class="rule-tag">Máx. 7 días</span>
-                <h4>Cierre, facturación y cobranza</h4>
+                <span class="rule-tag">Máx. 10 días</span>
+                <h4>Cierre administrativo</h4>
               </div>
             </div>
-            <p>Máximo <strong>7 días naturales</strong> tras concluir obra para entregar cierre administrativo. Plazo estimado de pago hasta <strong>4 meses</strong>; enviar <strong>Carta de Adeudo cada 3 meses</strong>.</p>
+            <p>Máximo <strong>10 días naturales</strong> tras concluir obra para entregar el expediente de cierre administrativo completo (Reporte Fotográfico PPT, Carátula Azul y Actas firmadas).</p>
           </article>
         </div>
       </div>
@@ -1971,7 +1967,7 @@
           <label class="deadline-indefinite"><input type="checkbox" id="new-sla-cert-indefinite"><span>Certificación: sin plazo definido</span></label>
           <label class="deadline-indefinite"><input type="checkbox" id="new-sla-exec-indefinite"><span>Obra: sin plazo definido</span></label>
           <label class="deadline-indefinite"><input type="checkbox" id="new-sla-close-indefinite"><span>Cierre: sin plazo definido</span></label>
-          <label class="deadline-indefinite"><input type="checkbox" id="new-sla-pay-indefinite"><span>Pago: sin plazo definido</span></label>
+          <label class="deadline-indefinite hidden"><input type="checkbox" id="new-sla-pay-indefinite"><span>Pago: sin plazo definido</span></label>
         </div>
         <p class="hint" id="new-deadlines-access"></p>
       </fieldset>
@@ -2072,7 +2068,7 @@
         <div class="sla-grid">
           <div class="mf"><label for="globalSlaCert">Certificación (días)</label><input type="number" id="globalSlaCert" value="7" min="1" max="60" onchange="updateGlobalSLAs()"></div>
           <div class="mf"><label for="globalSlaExec">Obra (días)</label><input type="number" id="globalSlaExec" value="15" min="1" max="90" onchange="updateGlobalSLAs()"></div>
-          <div class="mf"><label for="globalSlaPay">Pago (días)</label><input type="number" id="globalSlaPay" value="120" min="1" max="365" onchange="updateGlobalSLAs()"></div>
+          <div class="mf hidden"><label for="globalSlaPay">Pago (días)</label><input type="number" id="globalSlaPay" value="120" min="1" max="365" onchange="updateGlobalSLAs()"></div>
         </div>
       </div>
 
@@ -2228,21 +2224,21 @@
 </div>
 <script src="/vendor/purify.min.js" defer></script>
 <script src="/sanitize.js?v=20261217d" defer></script>
-<script src="/app.js?v=20261217l" defer></script>
+<script src="/app.js?v=20261217n" defer></script>
 <script src="/cloud.js?v=20261216f" defer></script>
 <script src="/permissions-ui.js?v=20261217k" defer></script>
 <script src="/documents.js" defer></script>
 <script src="/drawer-flow.js" defer></script>
 <script src="/search-ui.js" defer></script>
 <script src="/view-prefs.js" defer></script>
-<script src="/proyecciones-extra.js" defer></script>
-<script src="/calendario.js?v=20261217k" defer></script>
+<script src="/proyecciones-extra.js?v=20261217n" defer></script>
+<script src="/calendario.js?v=20261217m" defer></script>
 <script src="/mobile-ui.js?v=20261215f" defer></script>
 <script src="/mini-zip.js?v=20261215f" defer></script>
 <script src="/fotos-ia.js?v=20261215r" defer></script>
 <script src="/manto.js?v=20261216f" defer></script>
 <script src="/manto-calendario.js?v=20261217i" defer></script>
 <script src="/evidencias.js?v=20261217b" defer></script>
-<script src="/enterprise-ui.js?v=20261217a" defer></script>
+<script src="/enterprise-ui.js?v=20261217n" defer></script>
 </body>
 </html>

@@ -11,8 +11,7 @@
     { key: 'VISITA', label: 'Visitas programadas',       desc: 'Levantamientos y visitas en sitio', cls: 'ev-visit', dot: '#4F46E5' },
     { key: 'OBRA',   label: 'Obra (inicio / cierre)',    desc: 'Arranque, ejecución y término',     cls: 'ev-exec',  dot: '#1D4ED8' },
     { key: 'CERT',   label: 'Certificación y llegada',   desc: 'Llegada UDA, envío o reagenda',    cls: 'ev-cert',  dot: '#D97706' },
-    { key: 'LIMITE', label: 'Límites y vencimientos',    desc: 'Plazos o alertas vencidas',         cls: 'ev-late',  dot: '#DC2626' },
-    { key: 'COBRO',  label: 'Facturas y pagos',          desc: 'Facturación y cobros',              cls: 'ev-pay',   dot: '#15803D' }
+    { key: 'LIMITE', label: 'Límites y vencimientos',    desc: 'Plazos o alertas vencidas',         cls: 'ev-late',  dot: '#DC2626' }
   ];
 
   var MONTHS_ES = [
@@ -25,7 +24,7 @@
     month: TODAY.getMonth(), // 0..11
     selectedISO: formatDateISO(TODAY),
     mode: 'grid', // 'grid' | 'agenda'
-    enabledTypes: { OBRA: true, LIMITE: true, VISITA: true, CERT: true, COBRO: true },
+    enabledTypes: { OBRA: true, LIMITE: true, VISITA: true, CERT: true },
     overdueOpen: false,
     wired: false
   };
@@ -405,7 +404,7 @@
               'LIMITE',
               closeLate ? 'Cierre vencido' : 'Entregar cierre',
               'Entrega de cierre · ' + u.sucursal,
-              'Tienes hasta el ' + formatShort(limCloseISO) + ' (10 días naturales tras fin de obra). Marca "Cierre enviado" cuando lo entregues.',
+              'Límite: ' + formatShort(limCloseISO),
               closeLate || limCloseISO === todayISO
             );
           }
@@ -431,13 +430,7 @@
         );
       }
 
-      // 5. Facturación y pago
-      if (u.fFact) {
-        pushEv(u.fFact, 'COBRO', 'Factura', 'Factura cargada · ' + u.sucursal, u.desc, false);
-      }
-      if (u.fPago) {
-        pushEv(u.fPago, 'COBRO', 'Pagada', 'Pago recibido · ' + u.sucursal, u.desc, false);
-      }
+
     });
 
     // Ordenar eventos por fecha y prioridad visual (urgentes/límites primero)

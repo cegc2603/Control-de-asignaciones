@@ -252,7 +252,7 @@
           icon: 'fa-bars-staggered',
           title: (item.u.sucursal || item.u.uda) + ' · CR ' + (item.u.cr || 'S/N'),
           sub: item.u.uda + (item.regionTxt ? (' · ' + item.regionTxt) : '') + ' — ' + (item.u.desc || ''),
-          meta: item.u.estatus || 'UDA',
+          meta: (typeof displayStatus === 'function' ? displayStatus(item.u.estatus) : item.u.estatus) || 'UDA',
           run: function () { if (typeof openDrawer === 'function') openDrawer(item.idx); }
         });
       });

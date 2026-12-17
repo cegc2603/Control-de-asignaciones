@@ -4303,3 +4303,28 @@ body.is-provider-mode #drawer .drawer-feedback {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* v32 — Ocultar columnas de Factura y Fecha de Pago en Completadas */
+#view-completadas .tbl th:nth-child(8),
+#view-completadas .tbl td:nth-child(8),
+#view-completadas .tbl th:nth-child(9),
+#view-completadas .tbl td:nth-child(9) {
+  display: none !important;
+}
+
+
+/* v33 — Ajustes limpios tras eliminar estatus/plazos de Pago y Cobranza */
+#drawer #work-plazos .g4 {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+#settingsModal .sla-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+.st.s-cobro i,
+.mg-meta .s-cobro {
+  color: var(--green) !important;
+}
+.st.s-cobro i {
+  background: var(--green) !important;
+}
