@@ -170,7 +170,7 @@
     var todayISO = formatDateISO(TODAY);
     var tomISO = formatDateISO(addDays(TODAY, 1));
     var visits = allEvents.filter(function (ev) {
-      return (ev.type === 'VISITA' || ev.type === 'OBRA') && (ev.date === todayISO || ev.date === tomISO);
+      return !ev.paused && (ev.type === 'VISITA' || ev.type === 'OBRA') && (ev.date === todayISO || ev.date === tomISO);
     });
     if (!visits.length) {
       strip.classList.add('hidden');
@@ -240,7 +240,7 @@
 
     udas.forEach(function (u, idx) {
       if (!canSeeUda(u)) return;
-      if (isCancelled(u) || isPaused(u)) return;
+      if (isCancelled(u)) return;
 
       var regionName = stateOf(u);
       if (filterRegion && filterRegion !== 'ALL' && regionName !== filterRegion) return;
@@ -248,6 +248,7 @@
       if (filterEncargado && filterEncargado !== 'ALL' && enc !== filterEncargado) return;
 
       var done = isCompleted(u);
+      var paused = isPaused(u);
 
       function pushEv(dateStr, typeKey, badge, title, detail, urgent, activeSpanEnd, timeStr) {
         if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return;
@@ -292,7 +293,8 @@
           region: regionName,
           estatus: u.estatus,
           encargado: enc,
-          urgent: !!urgent
+          paused: !!paused,
+          urgent: !paused && !!urgent
         });
       }
 
@@ -338,7 +340,7 @@
       }
       if (u.fCert) {
         pushEv(u.fCert, 'CERT', 'Cert. enviada', 'Certificación enviada · ' + u.sucursal, u.desc, false);
-      } else if (isAdminViewer && (u.fVisitaCert || u.fCertProg) && !done && !waitingReagenda) {
+      } else if (isAdminViewer && !paused && (u.fVisitaCert || u.fCertProg) && !done && !waitingReagenda) {
         var certRefDate = u.fVisitaCert || u.fCertProg;
         var dVis = parseDate(certRefDate);
         if (dVis) {
@@ -353,7 +355,7 @@
             certVisLate || limCertVisISO === todayISO
           );
         }
-      } else if (u.fAsig && !done && !waitingReagenda) {
+      } else if (!paused && u.fAsig && !done && !waitingReagenda) {
         var slaCert = u.slaCert === 0 ? 0 : (u.slaCert || globalCert);
         if (slaCert > 0) {
           var dAsig = parseDate(u.fAsig);
@@ -398,7 +400,7 @@
         // Plazo de entrega de cierre (10 días naturales tras fin de obra) — exclusivo para el administrador
         // Independiente de las casillas de documentos: se quita al marcar "Cierre enviado" o al quedar Pagada
         var isPaid = u.estatus === 'Pagada' || !!u.fPago;
-        if (isAdminViewer && !sMeta.cierreEnviado && !isPaid) {
+        if (isAdminViewer && !paused && !sMeta.cierreEnviado && !isPaid) {
           var dFin = parseDate(u.fFin);
           if (dFin) {
             var limCloseISO = formatDateISO(addDays(dFin, 10));
@@ -422,7 +424,7 @@
         var dIni = parseDate(u.fIni);
         if (dIni && slaExec > 0) limObraISO = formatDateISO(addDays(dIni, slaExec));
       }
-      if (limObraISO && !u.fFin) {
+      if (!paused && limObraISO && !u.fFin) {
         var obraLate = !done && limObraISO < todayISO;
         pushEv(
           limObraISO,
@@ -764,6 +766,7 @@
       var todayISO = formatDateISO(TODAY);
       var in14ISO = formatDateISO(addDays(TODAY, 14));
       var alerts = allEvents.filter(function (ev) {
+        if (ev.paused) return false;
         if (ev.urgent) return true;
         return ev.date >= todayISO && ev.date <= in14ISO && (ev.type === 'LIMITE' || ev.type === 'VISITA' || ev.type === 'OBRA');
       }).slice(0, 12);
