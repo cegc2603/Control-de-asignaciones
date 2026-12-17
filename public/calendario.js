@@ -53,6 +53,81 @@
     if (h12 === 0) h12 = 12;
     return { hm: h12 + ':' + m, ampm: ampm };
   }
+
+  var STATE_TIMEZONE_MAP = {
+    'Baja California': 'America/Tijuana',
+    'Baja California Sur': 'America/Mazatlan',
+    'Nayarit': 'America/Mazatlan',
+    'Sinaloa': 'America/Mazatlan',
+    'Sonora': 'America/Hermosillo',
+    'Quintana Roo': 'America/Cancun',
+    'Nuevo León': 'America/Monterrey'
+  };
+
+  function siteTimeZoneForRegion(regionName) {
+    return STATE_TIMEZONE_MAP[regionName] || 'America/Mexico_City';
+  }
+
+  function tzOffsetMinutes(tz, refDate) {
+    try {
+      var fmt = new Intl.DateTimeFormat('en-US', {
+        timeZone: tz,
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit',
+        hourCycle: 'h23'
+      });
+      var parts = fmt.formatToParts(refDate);
+      var map = {};
+      for (var i = 0; i < parts.length; i++) map[parts[i].type] = parts[i].value;
+      var asUtc = Date.UTC(
+        parseInt(map.year, 10),
+        parseInt(map.month, 10) - 1,
+        parseInt(map.day, 10),
+        parseInt(map.hour, 10) % 24,
+        parseInt(map.minute, 10),
+        parseInt(map.second, 10)
+      );
+      return Math.round((asUtc - refDate.getTime()) / 60000);
+    } catch (e) {
+      return -refDate.getTimezoneOffset();
+    }
+  }
+
+  function convertSiteTimeToLocal(dateStr, hhmm, regionName) {
+    if (!hhmm || !/^\d{2}:\d{2}$/.test(hhmm) || !dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+      return { localTime: '', siteTime: '', diffMinutes: 0, shiftedDate: dateStr };
+    }
+    var siteTz = siteTimeZoneForRegion(regionName);
+    var dp = dateStr.split('-');
+    var tp = hhmm.split(':');
+    var y = parseInt(dp[0], 10), mo = parseInt(dp[1], 10) - 1, d = parseInt(dp[2], 10);
+    var h = parseInt(tp[0], 10), mi = parseInt(tp[1], 10);
+
+    var wallUtc = new Date(Date.UTC(y, mo, d, h, mi, 0));
+    var siteOff = tzOffsetMinutes(siteTz, wallUtc);
+    var instant = new Date(wallUtc.getTime() - siteOff * 60000);
+    var siteOff2 = tzOffsetMinutes(siteTz, instant);
+    if (siteOff2 !== siteOff) {
+      instant = new Date(wallUtc.getTime() - siteOff2 * 60000);
+      siteOff = siteOff2;
+    }
+
+    var localTz = '';
+    try { localTz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+    var localOff = localTz ? tzOffsetMinutes(localTz, instant) : -instant.getTimezoneOffset();
+    var diff = localOff - siteOff;
+
+    var localWall = new Date(instant.getTime() + localOff * 60000);
+    var localHHMM = pad(localWall.getUTCHours()) + ':' + pad(localWall.getUTCMinutes());
+    var shiftedISO = localWall.getUTCFullYear() + '-' + pad(localWall.getUTCMonth() + 1) + '-' + pad(localWall.getUTCDate());
+    return {
+      localTime: localHHMM,
+      siteTime: hhmm,
+      diffMinutes: diff,
+      shiftedDate: shiftedISO
+    };
+  }
+
   function mapsUrlOf(dir) {
     var clean = String(dir || '').trim();
     if (!clean) return '';
@@ -186,16 +261,38 @@
       function pushEv(dateStr, typeKey, badge, title, detail, urgent, activeSpanEnd, timeStr) {
         if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return;
         if (!calState.enabledTypes[typeKey]) return;
-        var cleanTime = (timeStr && /^\d{2}:\d{2}$/.test(timeStr)) ? timeStr : '';
+        var rawTime = (timeStr && /^\d{2}:\d{2}$/.test(timeStr)) ? timeStr : '';
+        var finalDate = dateStr;
+        var localTime = rawTime;
+        var siteTimeLabel = '';
+        var finalBadge = badge;
+        var finalDetail = detail || u.desc || '';
+
+        if (rawTime) {
+          var conv = convertSiteTimeToLocal(dateStr, rawTime, regionName);
+          localTime = conv.localTime || rawTime;
+          finalDate = conv.shiftedDate || dateStr;
+          var localLbl = formatTimeLabel(localTime);
+          var rawLbl = formatTimeLabel(rawTime);
+          if (conv.diffMinutes !== 0) {
+            siteTimeLabel = rawLbl + ' hora ' + regionName;
+            if (rawLbl && finalBadge.indexOf(rawLbl) === 0) {
+              finalBadge = localLbl + finalBadge.slice(rawLbl.length);
+            }
+            finalDetail = (finalDetail ? (finalDetail + ' · ') : '') + 'Horario sitio: ' + siteTimeLabel;
+          }
+        }
+
         events.push({
-          date: dateStr,
-          time: cleanTime,
-          timeLabel: formatTimeLabel(cleanTime),
+          date: finalDate,
+          time: localTime,
+          timeLabel: formatTimeLabel(localTime),
+          siteTimeLabel: siteTimeLabel,
           endDate: activeSpanEnd || '',
           type: typeKey,
-          badge: badge,
+          badge: finalBadge,
           title: title,
-          detail: detail || u.desc || '',
+          detail: finalDetail,
           uda: u.uda,
           udaIdx: idx,
           sucursal: u.sucursal || u.uda,
@@ -250,8 +347,9 @@
       }
       if (u.fCert) {
         pushEv(u.fCert, 'CERT', 'Cert. enviada', 'Certificación enviada · ' + u.sucursal, u.desc, false);
-      } else if (isAdminViewer && u.fVisitaCert && !done && !waitingReagenda) {
-        var dVis = parseDate(u.fVisitaCert);
+      } else if (isAdminViewer && (u.fVisitaCert || u.fCertProg) && !done && !waitingReagenda) {
+        var certRefDate = u.fVisitaCert || u.fCertProg;
+        var dVis = parseDate(certRefDate);
         if (dVis) {
           var limCertVisISO = formatDateISO(addDays(dVis, 2));
           var certVisLate = limCertVisISO < todayISO;
@@ -260,7 +358,7 @@
             'LIMITE',
             certVisLate ? 'Cert. vencida' : 'Entregar cert.',
             (certVisLate ? 'Certificación vencida · ' : 'Entregar certificación · ') + u.sucursal,
-            'Plazo de 2 días tras visita realizada (' + formatShort(u.fVisitaCert) + ')',
+            'Plazo de 2 días tras visita (' + formatShort(certRefDate) + ')',
             certVisLate || limCertVisISO === todayISO
           );
         }
