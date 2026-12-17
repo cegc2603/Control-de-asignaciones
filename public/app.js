@@ -100,7 +100,14 @@ function fillEncargados() {
     const base = ['Gustavo Doñan', 'Carlos Martínez', 'Manuel Velarde', 'Fernando Olvera'];
     const extra = udas.map(x => (x.encargado || '').trim()).filter(Boolean);
     const all = [...new Set([...base, ...extra])];
-    document.getElementById('list-encargados').innerHTML = all.map(n => `<option value="${n}"></option>`).join('');
+    const encList = document.getElementById('list-encargados');
+    if (encList) encList.innerHTML = all.map(n => `<option value="${escapeText(n)}"></option>`).join('');
+
+    const provList = document.getElementById('list-proveedores');
+    if (provList) {
+        const provs = [...new Set(udas.map(x => (x.prov || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+        provList.innerHTML = provs.map(p => `<option value="${escapeText(p)}"></option>`).join('');
+    }
 }
 
 
@@ -2427,6 +2434,8 @@ function openDrawer(idx) {
     renderDrawerGastos(u.uda, u.venta || 0);
     if (typeof updateDrawerHeaderStatus === 'function') updateDrawerHeaderStatus();
     if (typeof updateDrawerChecklistMeter === 'function') updateDrawerChecklistMeter();
+    if (typeof syncDrawerMapsBtn === 'function') syncDrawerMapsBtn(u);
+    if (typeof initEvidenciasForDrawer === 'function') initEvidenciasForDrawer(u);
     if (typeof initFotosIaForDrawer === 'function') initFotosIaForDrawer(u);
     switchDrawerTab('tab-fechas');
     recalcDatesInDrawer();
@@ -2448,12 +2457,17 @@ function closeDrawer() {
 }
 
 function switchDrawerTab(tabId) {
-    ['tab-fechas', 'tab-gastos-uda', 'tab-fotos-ia', 'tab-correos', 'tab-protocolo'].forEach(id => {
+    const isProv = !!(typeof currentAccount !== 'undefined' && currentAccount && currentAccount.isProvider);
+    if (isProv && tabId !== 'tab-fechas' && tabId !== 'tab-evidencias') tabId = 'tab-evidencias';
+    ['tab-fechas', 'tab-evidencias', 'tab-gastos-uda', 'tab-fotos-ia', 'tab-correos', 'tab-protocolo'].forEach(id => {
         const pane = document.getElementById(id);
         const btn = document.getElementById('btn-' + id);
         if (pane) pane.classList.toggle('hidden', id !== tabId);
         if (btn) btn.classList.toggle('on', id === tabId);
     });
+    if (tabId === 'tab-evidencias' && typeof loadEvidenciasForCurrentUda === 'function') {
+        loadEvidenciasForCurrentUda(true);
+    }
     if (tabId !== 'tab-fotos-ia' && typeof closeFiaPhotoViewer === 'function') closeFiaPhotoViewer();
     const drawer = document.getElementById('drawer');
     if (drawer) drawer.classList.toggle('drawer-wide', tabId === 'tab-fotos-ia');
@@ -2793,7 +2807,7 @@ function closeSettings() { document.getElementById('settingsModal').classList.re
 document.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
         const modal=[...document.querySelectorAll('.modal.open')].at(-1);
-        if(modal){const close={settingsModal:closeSettings,newModal:closeNewUdaModal,gastoModal:closeGastoModal,changePassModal:closeChangePassModal,proposalModal:closeProposalModal}[modal.id];close?.();return;}
+        if(modal){const close={settingsModal:closeSettings,newModal:closeNewUdaModal,gastoModal:closeGastoModal,changePassModal:closeChangePassModal,proposalModal:closeProposalModal,evLightboxModal:typeof closeEvidenciaLightbox==="function"?closeEvidenciaLightbox:null}[modal.id];close?.();return;}
         closeDrawer();
     }
 });

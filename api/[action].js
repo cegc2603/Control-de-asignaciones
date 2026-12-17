@@ -395,6 +395,460 @@ async function handleMantoConsolidate(req, res, session) {
  }
 }
 
+
+// ============================================================================
+// SEGURIDAD EN SERVIDOR PARA CUENTAS DE PROVEEDOR + PUENTE GOOGLE DRIVE FOTOS
+// ============================================================================
+const SYS_CONFIG_CODE = '__SYS_CONFIG__';
+
+export function normalizeProviderKey(str) {
+ return String(str || '')
+  .normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .toUpperCase()
+  .replace(/\s+/g, ' ')
+  .trim();
+}
+
+export function udaMatchesProvider(u, providerName) {
+ if (!u || u.uda === SYS_CONFIG_CODE) return false;
+ const target = normalizeProviderKey(providerName);
+ if (!target) return false;
+ const raw = normalizeProviderKey(u.prov || '');
+ if (!raw) return false;
+ if (raw === target) return true;
+ const parts = raw.split(/[,;/|]+/).map(s => s.trim()).filter(Boolean);
+ return parts.includes(target);
+}
+
+export function sanitizeUdaForProvider(u) {
+ return {
+  uda: u.uda,
+  sucursal: u.sucursal || '',
+  cr: u.cr || '',
+  os: u.os || '',
+  direccion: u.direccion || '',
+  region: u.region || '',
+  desc: u.desc || '',
+  estatus: u.estatus || 'Por certificar',
+  tipo: u.tipo || 'General',
+  fichero: '',
+  prov: u.prov || '',
+  encargado: u.encargado || '',
+  fAsig: u.fAsig || '',
+  fCertProg: u.fCertProg || '',
+  fVisitaCert: u.fVisitaCert || '',
+  fCert: u.fCert || '',
+  fCot: '',
+  fIni: u.fIni || '',
+  fLim: u.fLim || '',
+  fFin: u.fFin || '',
+  fFact: '',
+  fPago: '',
+  folio: '',
+  cobro: '',
+  alcancesPend: false,
+  slaCert: typeof u.slaCert === 'number' ? u.slaCert : 7,
+  slaExec: typeof u.slaExec === 'number' ? u.slaExec : 15,
+  slaClose: typeof u.slaClose === 'number' ? u.slaClose : 7,
+  slaPay: 120,
+  accesos: !!u.accesos,
+  cert: !!u.cert,
+  caratula: !!u.caratula,
+  actaIni: !!u.actaIni,
+  actaEnt: !!u.actaEnt,
+  ppt: !!u.ppt,
+  vobo: !!u.vobo,
+  costo: 0,
+  venta: 0,
+  montoAprobado: false,
+  comentarios: '',
+  documentos: [],
+  visitas: Array.isArray(u.visitas) ? u.visitas : []
+ };
+}
+
+export function parseSysConfigFromUdas(udasArr) {
+ const def = {
+  providerUsers: {},
+  driveWebhookUrl: String(process.env.DRIVE_UPLOAD_WEBHOOK_URL || '').trim(),
+  driveWebhookSecret: String(process.env.DRIVE_UPLOAD_SECRET || '').trim()
+ };
+ if (!Array.isArray(udasArr)) return { config: def, row: null };
+ const row = udasArr.find(u => u && u.uda === SYS_CONFIG_CODE) || null;
+ if (!row || !row.comentarios) return { config: def, row };
+ try {
+  const parsed = JSON.parse(row.comentarios);
+  if (parsed && typeof parsed === 'object') {
+   if (parsed.providerUsers && typeof parsed.providerUsers === 'object' && !Array.isArray(parsed.providerUsers)) {
+    for (const [k, v] of Object.entries(parsed.providerUsers)) {
+     const cleanU = String(k || '').toLowerCase().trim();
+     const cleanP = String(v || '').trim().slice(0, 160);
+     if (/^[a-z0-9_.-]{2,40}$/.test(cleanU) && cleanP) def.providerUsers[cleanU] = cleanP;
+    }
+   }
+   if (typeof parsed.driveWebhookUrl === 'string' && parsed.driveWebhookUrl.trim()) {
+    def.driveWebhookUrl = parsed.driveWebhookUrl.trim();
+   }
+   if (typeof parsed.driveWebhookSecret === 'string' && parsed.driveWebhookSecret.trim()) {
+    def.driveWebhookSecret = parsed.driveWebhookSecret.trim();
+   }
+  }
+ } catch {}
+ return { config: def, row };
+}
+
+function buildSysConfigRow(configObj) {
+ const payload = {
+  providerUsers: configObj.providerUsers || {},
+  driveWebhookUrl: String(configObj.driveWebhookUrl || '').trim(),
+  driveWebhookSecret: String(configObj.driveWebhookSecret || '').trim()
+ };
+ return {
+  uda: SYS_CONFIG_CODE,
+  sucursal: 'SYSTEM CONFIG',
+  cr: 'SYS',
+  region: 'Baja California',
+  desc: 'Configuracion interna del servidor',
+  estatus: 'En pausa',
+  tipo: 'General',
+  fichero: 'Correctivo',
+  prov: '',
+  encargado: '',
+  fAsig: '2026-01-01',
+  fCert: '',
+  fCot: '',
+  fIni: '',
+  fLim: '',
+  fFin: '',
+  fFact: '',
+  fPago: '',
+  folio: '',
+  alcancesPend: false,
+  slaCert: 0,
+  slaExec: 0,
+  slaClose: 0,
+  slaPay: 0,
+  accesos: false,
+  cert: false,
+  caratula: false,
+  actaIni: false,
+  actaEnt: false,
+  ppt: false,
+  vobo: false,
+  costo: 0,
+  venta: 0,
+  montoAprobado: false,
+  comentarios: JSON.stringify(payload),
+  visitas: []
+ };
+}
+
+const PROVIDER_DB_PERMISSIONS = {
+ 'gantt.view': true,
+ 'completed.view': false,
+ 'cancelled.view': false,
+ 'expenses.view': false,
+ 'finance.view': false,
+ 'history.view': false,
+ 'assignments.create': false,
+ 'assignments.edit': false,
+ 'deadlines.edit': false,
+ 'documents.edit': false,
+ 'visits.edit': false,
+ 'finance.edit': false,
+ 'expenses.create': false,
+ 'assignments.delete': false,
+ 'expenses.delete': false,
+ 'regions.manage': false,
+ 'documents.view': false,
+ 'links.add': false,
+ 'links.delete': false,
+ 'excel.read': false,
+ 'excel.apply': false,
+ 'data.export': false,
+ 'data.import': false,
+ 'history.restore': false
+};
+
+const PROVIDER_ALLOWED_ACTIONS = new Set([
+ 'login',
+ 'logout',
+ 'session',
+ 'state',
+ 'regions',
+ 'password',
+ 'provider-photos-list',
+ 'provider-photo-upload'
+]);
+
+async function callEdge(action, payload, session, timeoutMs = 20000) {
+ const r = await fetch(EDGE_URL, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ action, payload, session }),
+  signal: AbortSignal.timeout(timeoutMs)
+ });
+ const data = await r.json().catch(() => ({}));
+ return { ok: r.ok, status: r.status, data };
+}
+
+async function fetchSessionAndSysConfig(session) {
+ if (!session) return { ok: false, status: 401, error: 'Inicia sesión para continuar.' };
+ const st = await callEdge('state', {}, session, 18000);
+ if (st.ok && st.data?.account && st.data?.data) {
+  const { config, row } = parseSysConfigFromUdas(st.data.data.udas);
+  return { ok: true, account: st.data.account, stateData: st.data.data, version: st.data.version, config, sysRow: row };
+ }
+ // Fallback if user lacks gantt.view (e.g. custom member with only completed.view)
+ const sess = await callEdge('session', {}, session, 12000);
+ if (!sess.ok || sess.data?.error || sess.data?.enabled === false) {
+  return { ok: false, status: sess.status || 401, error: sess.data?.error || 'Sesión expirada.' };
+ }
+ return {
+  ok: true,
+  account: sess.data,
+  stateData: null,
+  version: 0,
+  config: parseSysConfigFromUdas([]).config,
+  sysRow: null
+ };
+}
+
+async function saveSysConfigAsAdmin(session, nextConfig, existingRow) {
+ const afterRow = buildSysConfigRow(nextConfig);
+ const patchRes = await callEdge('patch', {
+  requestId: crypto.randomUUID(),
+  changes: [{
+   kind: 'udas',
+   id: SYS_CONFIG_CODE,
+   before: existingRow || null,
+   after: afterRow
+  }]
+ }, session, 20000);
+ return patchRes;
+}
+
+function enrichAccountInfo(account, config) {
+ if (!account || typeof account !== 'object') return account;
+ const uname = String(account.username || '').toLowerCase().trim();
+ const provName = (account.role !== 'admin' && uname && config?.providerUsers?.[uname]) ? config.providerUsers[uname] : '';
+ const out = {
+  ...account,
+  isProvider: Boolean(provName),
+  providerName: provName || '',
+  driveConfigured: Boolean(config?.driveWebhookUrl && config?.driveWebhookSecret)
+ };
+ if (out.isProvider) {
+  out.permissions = { ...PROVIDER_DB_PERMISSIONS };
+ }
+ return out;
+}
+
+export function stripAndFilterStateData(rawData, account, config) {
+ if (!rawData || !Array.isArray(rawData.udas)) return rawData;
+ const cleanUdas = rawData.udas.filter(u => u && u.uda !== SYS_CONFIG_CODE);
+ const uname = String(account?.username || '').toLowerCase().trim();
+ const provName = (account?.role !== 'admin' && uname && config?.providerUsers?.[uname]) ? config.providerUsers[uname] : '';
+ if (provName) {
+  return {
+   udas: cleanUdas.filter(u => udaMatchesProvider(u, provName)).map(sanitizeUdaForProvider),
+   gastos: []
+  };
+ }
+ return {
+  ...rawData,
+  udas: cleanUdas
+ };
+}
+
+function validGoogleScriptUrl(u) {
+ try {
+  const parsed = new URL(u);
+  return parsed.protocol === 'https:' && (
+   parsed.hostname === 'script.google.com' ||
+   parsed.hostname.endsWith('.googleusercontent.com')
+  );
+ } catch {
+  return false;
+ }
+}
+
+async function handleAdminDriveConfig(req, res, session) {
+ const ctx = await fetchSessionAndSysConfig(session);
+ if (!ctx.ok) return res.status(ctx.status).json({ error: ctx.error });
+ if (ctx.account.role !== 'admin') return res.status(403).json({ error: 'Solo el administrador puede configurar Google Drive.' });
+
+ const body = req.body || {};
+ const subAction = String(body.subAction || 'get');
+ if (subAction === 'get') {
+  return res.status(200).json({
+   driveConfigured: Boolean(ctx.config.driveWebhookUrl && ctx.config.driveWebhookSecret),
+   driveWebhookUrl: ctx.config.driveWebhookUrl || '',
+   driveWebhookSecretSet: Boolean(ctx.config.driveWebhookSecret),
+   usingEnvFallback: Boolean(!ctx.sysRow && process.env.DRIVE_UPLOAD_WEBHOOK_URL)
+  });
+ }
+
+ const nextUrl = String(body.driveWebhookUrl ?? ctx.config.driveWebhookUrl ?? '').trim();
+ const nextSecret = String(body.driveWebhookSecret || '').trim() || ctx.config.driveWebhookSecret || ('itsmaid_' + crypto.randomUUID().replace(/-/g, '').slice(0, 20));
+ if (nextUrl && !validGoogleScriptUrl(nextUrl)) {
+  return res.status(400).json({ error: 'Ingresa una URL HTTPS válida de Google Apps Script (https://script.google.com/macros/s/.../exec).' });
+ }
+
+ const nextConfig = {
+  ...ctx.config,
+  driveWebhookUrl: nextUrl,
+  driveWebhookSecret: nextUrl ? nextSecret : ''
+ };
+
+ const saved = await saveSysConfigAsAdmin(session, nextConfig, ctx.sysRow);
+ if (!saved.ok || saved.data?.error) {
+  return res.status(saved.status || 400).json({ error: saved.data?.error || 'No se pudo guardar la configuración de Drive.' });
+ }
+
+ if (subAction === 'test' && nextUrl) {
+  try {
+   const pingRes = await fetch(nextUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    redirect: 'follow',
+    body: JSON.stringify({
+     secret: nextSecret,
+     action: 'ping'
+    }),
+    signal: AbortSignal.timeout(18000)
+   });
+   const pingData = await pingRes.json().catch(() => ({}));
+   if (!pingRes.ok || pingData.ok === false) {
+    return res.status(400).json({
+     error: pingData.error || `Google Apps Script respondió HTTP ${pingRes.status}. Verifica ROOT_FOLDER_ID y WEBHOOK_SECRET.`
+    });
+   }
+   return res.status(200).json({
+    ok: true,
+    tested: true,
+    folderName: pingData.rootName || 'Carpeta raíz conectada',
+    driveConfigured: true,
+    driveWebhookUrl: nextUrl,
+    driveWebhookSecretSet: true
+   });
+  } catch {
+   return res.status(502).json({ error: 'Se guardó la URL, pero no se pudo conectar con Google Apps Script. Revisa que esté publicado con acceso "Cualquier persona".' });
+  }
+ }
+
+ return res.status(200).json({
+  ok: true,
+  driveConfigured: Boolean(nextConfig.driveWebhookUrl && nextConfig.driveWebhookSecret),
+  driveWebhookUrl: nextConfig.driveWebhookUrl,
+  driveWebhookSecretSet: Boolean(nextConfig.driveWebhookSecret)
+ });
+}
+
+async function handleProviderPhotos(req, res, session, mode) {
+ const ctx = await fetchSessionAndSysConfig(session);
+ if (!ctx.ok) return res.status(ctx.status).json({ error: ctx.error });
+ const account = enrichAccountInfo(ctx.account, ctx.config);
+
+ const body = req.body || {};
+ const udaCode = String(body.uda || '').trim();
+ if (!udaCode || udaCode === SYS_CONFIG_CODE) {
+  return res.status(400).json({ error: 'Código de asignación inválido.' });
+ }
+
+ const allUdas = (ctx.stateData?.udas || []).filter(u => u && u.uda !== SYS_CONFIG_CODE);
+ const targetUda = allUdas.find(u => u.uda === udaCode);
+ if (!targetUda) {
+  return res.status(404).json({ error: 'Asignación no encontrada o no disponible para tu cuenta.' });
+ }
+ if (account.isProvider && !udaMatchesProvider(targetUda, account.providerName)) {
+  return res.status(403).json({ error: 'No tienes asignado este servicio.' });
+ }
+
+ const webhookUrl = ctx.config.driveWebhookUrl;
+ const webhookSecret = ctx.config.driveWebhookSecret;
+ if (!webhookUrl || !webhookSecret) {
+  return res.status(200).json({
+   ok: false,
+   notConfigured: true,
+   files: [],
+   error: account.role === 'admin'
+    ? 'Configura el puente de Google Drive en Ajustes → Evidencias en Google Drive.'
+    : 'El almacenamiento fotográfico aún no está habilitado por el administrador.'
+  });
+ }
+
+ if (mode === 'list') {
+  try {
+   const r = await fetch(webhookUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    redirect: 'follow',
+    body: JSON.stringify({
+     secret: webhookSecret,
+     action: 'list',
+     uda: targetUda.uda,
+     sucursal: targetUda.sucursal || '',
+     cr: targetUda.cr || ''
+    }),
+    signal: AbortSignal.timeout(22000)
+   });
+   const d = await r.json().catch(() => ({}));
+   if (!r.ok || d.ok === false) {
+    return res.status(502).json({ error: d.error || 'No se pudo consultar la carpeta en Google Drive.' });
+   }
+   return res.status(200).json({
+    ok: true,
+    files: Array.isArray(d.files) ? d.files : [],
+    folderName: d.folderName || '',
+    // Solo cuentas internas ven el link directo a la carpeta de Google Drive
+    folderUrl: account.isProvider ? '' : (d.folderUrl || '')
+   });
+  } catch {
+   return res.status(502).json({ error: 'Error de conexión al consultar Google Drive.' });
+  }
+ }
+
+ // mode === 'upload'
+ const origName = String(body.origName || 'foto').trim().slice(0, 120);
+ const rawB64 = String(body.data || '').replace(/^data:[^;]+;base64,/, '').trim();
+ if (!rawB64 || rawB64.length > 3600000) {
+  return res.status(400).json({ error: 'Imagen vacía o demasiado pesada (máximo ~2.5 MB comprimida).' });
+ }
+
+ try {
+  const r = await fetch(webhookUrl, {
+   method: 'POST',
+   headers: { 'Content-Type': 'application/json' },
+   redirect: 'follow',
+   body: JSON.stringify({
+    secret: webhookSecret,
+    action: 'upload',
+    uda: targetUda.uda,
+    sucursal: targetUda.sucursal || '',
+    cr: targetUda.cr || '',
+    origName,
+    autor: account.isProvider ? `${account.username} (${account.providerName})` : account.username,
+    data: rawB64
+   }),
+   signal: AbortSignal.timeout(35000)
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || d.ok === false) {
+   return res.status(502).json({ error: d.error || 'Google Drive rechazó la carga de la fotografía.' });
+  }
+  return res.status(200).json({
+   ok: true,
+   file: d.file || null,
+   folderName: d.folderName || '',
+   folderUrl: account.isProvider ? '' : (d.folderUrl || '')
+  });
+ } catch {
+  return res.status(504).json({ error: 'Tiempo agotado al subir la foto a Google Drive. Reintenta con mejor señal.' });
+ }
+}
+
 export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
  res.setHeader('X-Content-Type-Options','nosniff');
@@ -403,18 +857,165 @@ export default async function handler(req,res){
  if(origin&&new URL(origin).host!==req.headers.host)return res.status(403).json({error:'Origen no permitido.'});
  const action=new URL(req.url,'https://'+req.headers.host).pathname.split('/').filter(Boolean).at(-1);
  const session=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('__Host-bbva_session='))?.slice('__Host-bbva_session='.length)||'';
- if(action==='classify-photos')return handleClassifyPhotos(req,res,session);
- if(action==='manto-classify')return handleMantoClassify(req,res,session);
- if(action==='manto-consolidate')return handleMantoConsolidate(req,res,session);
- if(!['login','logout','session','state','save','users','password','user-create','user-delete','patch','history','history-detail','restore','import','export','user-permissions','regions','region-add'].includes(action))return res.status(404).json({error:'Acción no disponible.'});
+
+ if(action==='admin-drive-config')return handleAdminDriveConfig(req,res,session);
+ if(action==='provider-photos-list')return handleProviderPhotos(req,res,session,'list');
+ if(action==='provider-photo-upload')return handleProviderPhotos(req,res,session,'upload');
+
+ // Bloquear IA a cuentas de proveedor verificando su perfil primero
+ if(['classify-photos','manto-classify','manto-consolidate'].includes(action)){
+  const ctx=await fetchSessionAndSysConfig(session);
+  if(!ctx.ok)return res.status(ctx.status).json({error:ctx.error});
+  const acc=enrichAccountInfo(ctx.account,ctx.config);
+  if(acc.isProvider)return res.status(403).json({error:'Módulo no habilitado para cuentas de proveedor.'});
+  if(action==='classify-photos')return handleClassifyPhotos(req,res,session);
+  if(action==='manto-classify')return handleMantoClassify(req,res,session);
+  if(action==='manto-consolidate')return handleMantoConsolidate(req,res,session);
+ }
+
+ if(!['login','logout','session','state','save','users','password','user-create','user-delete','patch','history','history-detail','restore','import','export','user-permissions','regions','region-add'].includes(action)){
+  return res.status(404).json({error:'Acción no disponible.'});
+ }
+
  try{
-  const upstream=await fetch(EDGE_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,payload:req.body||{},session}),signal:AbortSignal.timeout(25000)});
-  const data=await upstream.json();
-  if(action==='login'&&upstream.ok&&data.session){
-   res.setHeader('Set-Cookie',`__Host-bbva_session=${data.session}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=28800`);
-   delete data.session;
+  let preCtx=null;
+  let outgoingPayload={...(req.body||{})};
+
+  // Verificar candado en servidor antes de reenviar acciones sensibles
+  if(action!=='login'&&action!=='logout'){
+   preCtx=await fetchSessionAndSysConfig(session);
+   if(!preCtx.ok){
+    if(preCtx.status===401)res.setHeader('Set-Cookie','__Host-bbva_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0');
+    return res.status(preCtx.status).json({error:preCtx.error});
+   }
+   const callerAcc=enrichAccountInfo(preCtx.account,preCtx.config);
+   if(callerAcc.isProvider){
+    if(!PROVIDER_ALLOWED_ACTIONS.has(action)){
+     return res.status(403).json({error:'Acceso restringido a tus servicios asignados.',account:callerAcc});
+    }
+    if(action==='password'){
+     outgoingPayload.username=callerAcc.username;
+    }
+   }
+
+   // Evitar que nadie edite o elimine __SYS_CONFIG__ directamente por patch
+   if(action==='patch'&&Array.isArray(outgoingPayload.changes)){
+    if(outgoingPayload.changes.some(c=>c&&c.id===SYS_CONFIG_CODE)){
+     return res.status(403).json({error:'Registro interno protegido.'});
+    }
+   }
+
+   // Preservar __SYS_CONFIG__ en importaciones o guardados completos del administrador
+   if((action==='save'||action==='import')&&preCtx.sysRow&&outgoingPayload.data&&Array.isArray(outgoingPayload.data.udas)){
+    const withoutSys=outgoingPayload.data.udas.filter(u=>u&&u.uda!==SYS_CONFIG_CODE);
+    outgoingPayload={...outgoingPayload,data:{...outgoingPayload.data,udas:[...withoutSys,preCtx.sysRow]}};
+   }
+
+   // En creación o edición de permisos de usuario: si es Proveedor, forzar permisos mínimos de BD
+   if((action==='user-create'||action==='user-permissions')&&callerAcc.role==='admin'){
+    const isProv=Boolean(outgoingPayload.isProvider);
+    const provLabel=String(outgoingPayload.providerName||'').trim().slice(0,160);
+    if(isProv&&!provLabel){
+     return res.status(400).json({error:'Escribe el nombre del proveedor asignado para vincular sus servicios.'});
+    }
+    if(isProv){
+     outgoingPayload.permissions={...PROVIDER_DB_PERMISSIONS};
+    }
+    delete outgoingPayload.isProvider;
+    delete outgoingPayload.providerName;
+   }
   }
-  if(action==='logout'||upstream.status===401)res.setHeader('Set-Cookie','__Host-bbva_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0');
+
+  // Optimización: si la acción es 'state' o 'session' y ya obtuvimos preCtx completo, responder directo sin doble llamada
+  if(action==='session'&&preCtx){
+   return res.status(200).json(enrichAccountInfo(preCtx.account,preCtx.config));
+  }
+  if(action==='state'&&preCtx&&preCtx.stateData){
+   const enriched=enrichAccountInfo(preCtx.account,preCtx.config);
+   return res.status(200).json({
+    version:preCtx.version,
+    data:stripAndFilterStateData(preCtx.stateData,preCtx.account,preCtx.config),
+    account:enriched
+   });
+  }
+
+  const upstream=await fetch(EDGE_URL,{
+   method:'POST',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({action,payload:outgoingPayload,session}),
+   signal:AbortSignal.timeout(25000)
+  });
+  const data=await upstream.json();
+
+  if(action==='login'&&upstream.ok&&data.session){
+   const newToken=data.session;
+   res.setHeader('Set-Cookie',`__Host-bbva_session=${newToken}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=28800`);
+   delete data.session;
+   const loginCtx=await fetchSessionAndSysConfig(newToken);
+   const enrichedLogin=loginCtx.ok?enrichAccountInfo(data,loginCtx.config):data;
+   return res.status(200).json(enrichedLogin);
+  }
+
+  if(action==='logout'||upstream.status===401){
+   res.setHeader('Set-Cookie','__Host-bbva_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0');
+  }
+  if(!upstream.ok)return res.status(upstream.status).json(data);
+
+  // Actualizar vínculo de proveedor en __SYS_CONFIG__ cuando admin crea/edita/borra usuarios
+  let activeConfig=preCtx?preCtx.config:parseSysConfigFromUdas([]).config;
+  let activeSysRow=preCtx?preCtx.sysRow:null;
+
+  if(preCtx&&preCtx.account.role==='admin'&&['user-create','user-permissions','user-delete'].includes(action)){
+   const targetU=String((req.body||{}).username||'').toLowerCase().trim();
+   if(targetU){
+    const nextMap={...(activeConfig.providerUsers||{})};
+    if(action==='user-delete'){
+     delete nextMap[targetU];
+    }else if(Boolean((req.body||{}).isProvider)){
+     nextMap[targetU]=String((req.body||{}).providerName||'').trim().slice(0,160);
+    }else if('isProvider' in (req.body||{})){
+     delete nextMap[targetU];
+    }
+    if(JSON.stringify(nextMap)!==JSON.stringify(activeConfig.providerUsers||{})){
+     const nextCfg={...activeConfig,providerUsers:nextMap};
+     const savedSys=await saveSysConfigAsAdmin(session,nextCfg,activeSysRow);
+     if(savedSys.ok&&savedSys.data?.data){
+      const parsedNew=parseSysConfigFromUdas(savedSys.data.data.udas);
+      activeConfig=parsedNew.config;
+      activeSysRow=parsedNew.row;
+     }
+    }
+   }
+  }
+
+  if(action==='users'&&Array.isArray(data.users)&&preCtx?.account.role==='admin'){
+   data.users=data.users.map(u=>{
+    const pName=activeConfig.providerUsers?.[u.u]||'';
+    return {...u,isProvider:Boolean(pName),providerName:pName};
+   });
+  }
+
+  if(data.data&&Array.isArray(data.data.udas)){
+   const parsedHere=parseSysConfigFromUdas(data.data.udas);
+   if(parsedHere.row)activeConfig=parsedHere.config;
+   data.data=stripAndFilterStateData(data.data,data.account||preCtx?.account,activeConfig);
+  }
+  if(action==='export'&&data.data&&Array.isArray(data.data.udas)){
+   data.data.udas=data.data.udas.filter(u=>u&&u.uda!==SYS_CONFIG_CODE);
+  }
+  if(action==='history'&&Array.isArray(data.entries)){
+   data.entries=data.entries
+    .map(e=>({...e,records:(e.records||[]).filter(r=>r.id!==SYS_CONFIG_CODE)}))
+    .filter(e=>e.records.length>0||e.count===0);
+  }
+  if(action==='history-detail'&&Array.isArray(data.changes)){
+   data.changes=data.changes.filter(c=>c.id!==SYS_CONFIG_CODE);
+  }
+  if(data.account){
+   data.account=enrichAccountInfo(data.account,activeConfig);
+  }
   return res.status(upstream.status).json(data);
- }catch{return res.status(502).json({error:'No se pudo conectar al servidor. Tus cambios siguen en esta pestaña; reintenta guardar.'});}
+ }catch{
+  return res.status(502).json({error:'No se pudo conectar al servidor. Tus cambios siguen en esta pestaña; reintenta guardar.'});
+ }
 }

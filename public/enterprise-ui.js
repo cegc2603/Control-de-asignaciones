@@ -194,6 +194,7 @@
     ];
 
     navEntries.forEach(function (n) {
+      if (typeof currentAccount !== 'undefined' && currentAccount && currentAccount.isProvider && n.id !== 'calendario' && n.id !== 'gantt') return;
       var navBtn = el('nav-' + n.id);
       if (navBtn && navBtn.classList.contains('hidden')) return;
       if (!q || n.title.toLowerCase().indexOf(q) !== -1 || n.sub.toLowerCase().indexOf(q) !== -1) {

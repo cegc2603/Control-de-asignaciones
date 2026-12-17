@@ -15,6 +15,10 @@
 .fa-sidebar-toggle{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='2.5'/%3E%3Cpath d='M9 3v18'/%3E%3C/svg%3E")}
 .fa-expand-wide{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7'/%3E%3C/svg%3E")}
 .fa-book-open{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z'/%3E%3Cpath d='M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z'/%3E%3C/svg%3E")}
+.fa-location-dot{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.95' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/%3E%3Ccircle cx='12' cy='10' r='3'/%3E%3C/svg%3E")}
+.fa-camera{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z'/%3E%3Ccircle cx='12' cy='13' r='3.2'/%3E%3C/svg%3E")}
+.fa-images{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='2'/%3E%3Ccircle cx='8.5' cy='8.5' r='1.5'/%3E%3Cpath d='m21 15-5-5L5 21'/%3E%3C/svg%3E")}
+.fa-cloud-arrow-up{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2'/%3E%3Cpath d='M12 12v9'/%3E%3Cpath d='m16 16-4-4-4 4'/%3E%3C/svg%3E")}
 
 :root {
   --paper: #EAF0F7;
@@ -3417,5 +3421,493 @@ body.gantt-zen #view-gantt .bar { padding: 7px 20px !important; }
     line-height: 12px !important;
     font-size: 8px !important;
     padding: 0 3px !important;
+  }
+}
+
+
+/* ============================================================================
+   v18 — BARRA SUPERIOR UNIFICADA EN CALENDARIO + BOTÓN MAPS + MODO PROVEEDOR
+         + MÓDULO DE EVIDENCIAS EN SITIO (CÁMARA / GALERÍA → GOOGLE DRIVE)
+   ============================================================================ */
+
+/* 1. Calendario: KPIs subidos junto a los filtros superiores (sin fila extra de chips) */
+#view-calendario .cal-top-card {
+  padding: 11px 16px !important;
+  gap: 8px !important;
+}
+#view-calendario .cal-top-bar {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px 12px !important;
+}
+#view-calendario .cal-controls {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 8px !important;
+}
+#view-calendario .cal-kpis {
+  display: inline-flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+#view-calendario .cal-kpis > span,
+#view-calendario .cal-kpis > .cal-kpi-btn {
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 10px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  font-size: 11.5px !important;
+  white-space: nowrap;
+}
+#view-calendario .cal-kpis > span b,
+#view-calendario .cal-kpis > .cal-kpi-btn b {
+  font-size: 13.5px !important;
+  margin: 0 !important;
+}
+
+/* 2. Botones directos a Google Maps + Fotos rápidas en Agenda / Calendario y Detalle */
+.cal-card-foot {
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(15, 23, 42, 0.11);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cal-card-addr {
+  font-size: 11px;
+  color: #475569;
+  min-width: 0;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cal-card-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.cal-maps-btn,
+.cal-foto-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px !important;
+  min-height: 24px !important;
+  padding: 0 8px !important;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none !important;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.cal-maps-btn {
+  background: #FFFFFF;
+  border: 1px solid #93C5FD;
+  color: #1D4ED8 !important;
+}
+.cal-maps-btn:hover {
+  background: #1D4ED8;
+  border-color: #1D4ED8;
+  color: #FFFFFF !important;
+}
+.cal-foto-btn {
+  background: #0A2246;
+  border: 1px solid #0A2246;
+  color: #FFFFFF;
+}
+.cal-foto-btn:hover {
+  background: #12386E;
+}
+
+.cal-ts-top-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cal-ts-maps {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: rgba(37, 99, 235, 0.45);
+  border: 1px solid rgba(147, 197, 253, 0.5);
+  color: #FFFFFF !important;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-decoration: none !important;
+  flex-shrink: 0;
+}
+.cal-ts-maps:hover {
+  background: #2563EB;
+}
+
+.dir-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.dir-label-row label {
+  margin-bottom: 0 !important;
+}
+.dir-maps-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #1D4ED8;
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  border-radius: 5px;
+  padding: 2px 8px;
+  text-decoration: none;
+}
+.dir-maps-link:hover:not(.is-disabled) {
+  background: #1D4ED8;
+  border-color: #1D4ED8;
+  color: #FFFFFF;
+}
+.dir-maps-link.is-disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+/* 3. Guía del Puesto: píldoras de sección envueltas limpiamente en celular sin cortarse */
+@media (max-width: 820px) {
+  #view-guia .guia-nav-pills {
+    flex-wrap: wrap !important;
+    overflow-x: visible !important;
+    gap: 5px !important;
+  }
+  #view-guia .guia-pill {
+    flex: 0 1 auto !important;
+    font-size: 11.5px !important;
+    padding: 0 9px !important;
+  }
+}
+
+/* 4. Módulo de Evidencias Fotográficas en Sitio (#tab-evidencias) */
+.ev-capture-btns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.ev-big-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 4px;
+  padding: 16px 12px;
+  border-radius: 8px;
+  border: 1.5px dashed #93C5FD;
+  background: #F8FAFF;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+.ev-big-btn input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.ev-big-btn i {
+  font-size: 22px !important;
+  color: #1D4ED8;
+  margin-bottom: 2px;
+}
+.ev-big-btn strong {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #0A2246;
+}
+.ev-big-btn small {
+  font-size: 11px;
+  color: #64748B;
+}
+.ev-btn-gal {
+  background: linear-gradient(180deg, #EFF6FF 0%, #DBEAFE 100%);
+  border-style: solid;
+  border-color: #60A5FA;
+}
+.ev-big-btn:hover {
+  background: #E0EEFF;
+  border-color: #1D4ED8;
+}
+
+.ev-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.ev-photo-card {
+  border: 1px solid #CBD6E6;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #FFFFFF;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.ev-photo-card:hover {
+  border-color: #1D4ED8;
+  box-shadow: 0 3px 10px rgba(29, 78, 216, 0.14);
+}
+.ev-thumb-wrap {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: #0F172A;
+  overflow: hidden;
+}
+.ev-thumb-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.ev-no-thumb {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: #94A3B8;
+  font-size: 22px;
+}
+.ev-stage-tag {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: rgba(10, 34, 70, 0.86);
+  color: #FFFFFF;
+}
+.ev-stage-tag.st-antes { background: #D97706; }
+.ev-stage-tag.st-durante { background: #1D4ED8; }
+.ev-stage-tag.st-despues { background: #15803D; }
+.ev-stage-tag.st-croquis { background: #4F46E5; }
+.ev-meta {
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ev-meta strong {
+  font-size: 11px;
+  font-weight: 700;
+  color: #0B192C;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ev-meta small {
+  font-size: 10.5px;
+  color: #64748B;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ev-empty {
+  grid-column: 1 / -1;
+  padding: 22px 14px;
+  text-align: center;
+  font-size: 12.5px;
+  color: #64748B;
+  background: #F8FAFE;
+  border: 1px dashed #CBD6E6;
+  border-radius: 7px;
+}
+
+.ev-lb-card {
+  max-width: 780px !important;
+}
+.ev-lb-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.ev-lb-body img {
+  max-width: 100%;
+  max-height: 72dvh;
+  border-radius: 6px;
+  object-fit: contain;
+  background: #071936;
+}
+
+/* 5. Modo Proveedor / Técnico + Configuración de cuentas de Proveedor en Ajustes */
+.prov-bind-box {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px solid #CBD6E6;
+  border-left: 3px solid #D97706;
+  border-radius: 7px;
+  background: #FFFDF7;
+}
+.prov-bind-input {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.prov-bind-input label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #0B192C;
+}
+
+.prov-uda-card {
+  background: linear-gradient(135deg, #F0F6FF 0%, #FFFFFF 100%) !important;
+  border: 1.5px solid #93C5FD !important;
+}
+.prov-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.prov-kicker {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #1D4ED8;
+}
+.prov-card-top h3 {
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #0A2246;
+}
+.prov-desc {
+  margin: 8px 0;
+  font-size: 12.5px;
+  color: #334155;
+  line-height: 1.42;
+}
+.prov-addr-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #FFFFFF;
+  border: 1px solid #CBD6E6;
+  font-size: 12px;
+  color: #0B192C;
+  margin-bottom: 10px;
+}
+.prov-addr-box i {
+  color: #1D4ED8;
+  margin-top: 2px;
+}
+.prov-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.prov-cta-row .btn {
+  flex: 1 1 180px;
+  height: 36px !important;
+  min-height: 36px !important;
+  justify-content: center;
+  text-decoration: none;
+}
+
+body.is-provider-mode .ent-nav-sep {
+  display: none !important;
+}
+body.is-provider-mode #drawer #work-situation {
+  display: none !important;
+}
+body.is-provider-mode #drawer .d-foot {
+  justify-content: flex-end;
+}
+body.is-provider-mode #drawer .drawer-feedback {
+  display: none !important;
+}
+
+/* Ajustes móviles para Calendario unificado y Drawer de 6 pestañas (o 2 en Proveedor) */
+@media (max-width: 820px) {
+  #view-calendario .cal-controls {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    align-items: center !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+  #view-calendario .cal-controls > .seg {
+    order: 1;
+  }
+  #view-calendario .cal-controls > .cal-mob-filter-btn {
+    order: 2;
+  }
+  #view-calendario .cal-controls > .cal-filter-selects {
+    order: 3;
+    grid-column: 1 / -1 !important;
+  }
+  #view-calendario .cal-controls > #cal-kpis {
+    order: 4;
+    grid-column: 1 / -1 !important;
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 5px !important;
+    width: 100% !important;
+  }
+  #view-calendario .cal-kpis > span,
+  #view-calendario .cal-kpis > .cal-kpi-btn {
+    height: auto !important;
+    min-height: 44px !important;
+    padding: 5px 3px !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    text-align: center !important;
+    font-size: 9.5px !important;
+    gap: 2px !important;
+    white-space: normal !important;
+  }
+  #view-calendario:not(.cal-mob-filters-open) .cal-controls > #cal-kpis {
+    display: none !important;
+  }
+
+  #drawer .tabs {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  }
+  body.is-provider-mode #drawer .tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .cal-maps-btn,
+  .cal-foto-btn {
+    height: 28px !important;
+    min-height: 28px !important;
+    padding: 0 10px !important;
+    font-size: 11.5px;
   }
 }

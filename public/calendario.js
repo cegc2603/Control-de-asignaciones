@@ -53,6 +53,32 @@
     if (h12 === 0) h12 = 12;
     return { hm: h12 + ':' + m, ampm: ampm };
   }
+  function mapsUrlOf(dir) {
+    var clean = String(dir || '').trim();
+    if (!clean) return '';
+    return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(clean);
+  }
+
+  function renderCardQuickActions(udaCode, direccion) {
+    var mUrl = mapsUrlOf(direccion);
+    var isProv = !!(typeof currentAccount !== 'undefined' && currentAccount && currentAccount.isProvider);
+    var mapsBtn = mUrl
+      ? ('<a href="' + esc(mUrl) + '" target="_blank" rel="noopener noreferrer" class="cal-maps-btn" title="Abrir dirección en Google Maps: ' + esc(direccion) + '">' +
+           '<i class="fa-solid fa-location-dot"></i><span>Maps</span>' +
+         '</a>')
+      : '';
+    var fotoBtn = isProv
+      ? ('<button type="button" class="cal-foto-btn" data-cal-foto-uda="' + esc(udaCode) + '" title="Generar reporte / Subir fotos">' +
+           '<i class="fa-solid fa-camera"></i><span>Fotos</span>' +
+         '</button>')
+      : '';
+    if (!mapsBtn && !fotoBtn && !direccion) return '';
+    return '<div class="cal-card-foot">' +
+      (direccion ? '<span class="cal-card-addr" title="' + esc(direccion) + '">' + esc(direccion) + '</span>' : '<span></span>') +
+      '<div class="cal-card-btns">' + mapsBtn + fotoBtn + '</div>' +
+    '</div>';
+  }
+
   function renderTimelineCard(ev, showEncargado) {
     var tp = splitTimeParts(ev.time);
     var timeHtml = tp
@@ -72,6 +98,7 @@
         '</div>' +
         '<div class="cal-di-title">' + esc(ev.sucursal) + '</div>' +
         '<div class="cal-di-desc">' + esc(ev.detail) + '</div>' +
+        renderCardQuickActions(ev.uda, ev.direccion) +
       '</div>' +
     '</article>';
   }
@@ -99,11 +126,15 @@
           var dayLbl = ev.date === todayISO ? 'Hoy' : 'Mañana';
           var tp = splitTimeParts(ev.time);
           var timeTag = tp ? (tp.hm + ' ' + tp.ampm) : 'Sin hora';
-          return '<button type="button" class="cal-ts-card" data-cal-uda="' + esc(ev.uda) + '">' +
-            '<span class="cal-ts-when"><b>' + dayLbl + '</b> · ' + esc(timeTag) + '</span>' +
+          var mUrl = mapsUrlOf(ev.direccion);
+          return '<div class="cal-ts-card" data-cal-uda="' + esc(ev.uda) + '" role="button" tabindex="0">' +
+            '<div class="cal-ts-top-line">' +
+              '<span class="cal-ts-when"><b>' + dayLbl + '</b> · ' + esc(timeTag) + '</span>' +
+              (mUrl ? ('<a href="' + esc(mUrl) + '" target="_blank" rel="noopener noreferrer" class="cal-ts-maps" title="Abrir en Google Maps"><i class="fa-solid fa-location-dot"></i> Maps</a>') : '') +
+            '</div>' +
             '<strong>' + esc(ev.sucursal) + '</strong>' +
             '<small>' + esc(ev.detail) + '</small>' +
-          '</button>';
+          '</div>';
         }).join('') +
       '</div>';
   }
@@ -168,6 +199,7 @@
           udaIdx: idx,
           sucursal: u.sucursal || u.uda,
           cr: u.cr || '',
+          direccion: String(u.direccion || '').trim(),
           region: regionName,
           estatus: u.estatus,
           encargado: enc,
@@ -398,9 +430,9 @@
     var activeCls = calState.overdueOpen ? ' is-open' : '';
     var hasAlertCls = overdueAll > 0 ? ' has-alerts' : '';
     host.innerHTML =
-      '<span>En obra / activas:<b style="color:var(--blue)">' + activeWorks + '</b></span>' +
-      '<span>Visitas del mes:<b style="color:#0D8A8C">' + visits + '</b></span>' +
-      '<span>Compromisos del mes:<b>' + limits + '</b></span>' +
+      '<span title="Obras activas o en ejecución este mes">En obra / activas:<b style="color:var(--blue)">' + activeWorks + '</b></span>' +
+      '<span title="Visitas programadas en este mes">Visitas del mes:<b style="color:#4F46E5">' + visits + '</b></span>' +
+      '<span title="Límites y compromisos del mes">Compromisos del mes:<b>' + limits + '</b></span>' +
       '<button type="button" class="cal-kpi-btn' + activeCls + hasAlertCls + '" onclick="calToggleOverduePanel()" title="Clic para ver cuáles asignaciones están vencidas" aria-expanded="' + calState.overdueOpen + '">' +
         'Alertas vencidas:<b style="color:' + (overdueAll > 0 ? 'var(--red)' : 'var(--green)') + '">' + overdueAll + '</b>' +
         '<i class="fa-solid fa-chevron-down"></i>' +
@@ -621,6 +653,7 @@
               '</div>' +
               '<div class="cal-di-title">' + esc(u.sucursal) + '</div>' +
               '<div class="cal-di-desc">' + esc(u.desc) + '</div>' +
+              renderCardQuickActions(u.uda, String(u.direccion || '').trim()) +
             '</article>';
           }).join('');
         }
@@ -675,6 +708,20 @@
         var anyOn = Object.keys(calState.enabledTypes).some(function (k) { return calState.enabledTypes[k]; });
         if (!anyOn) EVENT_TYPES.forEach(function (t) { calState.enabledTypes[t.key] = true; });
         renderCalendarioView();
+        return;
+      }
+
+      var mapsAnchor = e.target.closest('.cal-maps-btn, .cal-ts-maps');
+      if (mapsAnchor) {
+        e.stopPropagation();
+        return;
+      }
+
+      var fotoTrigger = e.target.closest('[data-cal-foto-uda]');
+      if (fotoTrigger) {
+        e.stopPropagation();
+        var fCode = fotoTrigger.getAttribute('data-cal-foto-uda');
+        if (fCode && typeof window.openDrawerToEvidencias === 'function') window.openDrawerToEvidencias(fCode);
         return;
       }
 
@@ -898,7 +945,6 @@
     var activeWorks = countActiveWorksInMonth(monthPrefix, regVal, encVal);
     var overdueEvents = allEvents.filter(function (ev) { return ev.urgent && ev.date < formatDateISO(TODAY); });
 
-    renderTypeChips(monthEvents);
     renderCalendarKpis(monthEvents, activeWorks, overdueEvents);
     renderTodayVisitsStrip(allEvents);
 
