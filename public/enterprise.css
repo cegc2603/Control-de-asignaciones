@@ -4076,3 +4076,126 @@ body.is-provider-mode #drawer .drawer-feedback {
     gap: 5px !important;
   }
 }
+
+
+/* ============================================================================
+   v23 — PULIDO VISUAL DE MODAL "AGENDAR LEVANTAMIENTO" Y CALENDARIO MANTO
+   ============================================================================ */
+
+/* 1. Campos de todos los modales (incluyendo input[type="time"] y textarea) */
+.modal-card .mf {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 13px;
+}
+.modal-card .mf label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #1E293B;
+  margin: 0;
+}
+.modal-card .mf input:not([type="checkbox"]):not([type="file"]),
+.modal-card .mf select,
+.modal-card .mf textarea {
+  width: 100% !important;
+  box-sizing: border-box !important;
+  font-family: inherit !important;
+  font-size: 13px !important;
+  color: #0B192C !important;
+  background: #FFFFFF !important;
+  border: 1px solid #BFCDE0 !important;
+  border-radius: 6px !important;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.modal-card .mf input:not([type="checkbox"]):not([type="file"]),
+.modal-card .mf select {
+  height: 38px !important;
+  min-height: 38px !important;
+  padding: 0 11px !important;
+}
+.modal-card .mf textarea {
+  min-height: 86px !important;
+  padding: 9px 11px !important;
+  line-height: 1.45 !important;
+  resize: vertical;
+}
+.modal-card .mf input:not([type="checkbox"]):hover,
+.modal-card .mf select:hover,
+.modal-card .mf textarea:hover {
+  border-color: #7E95B4 !important;
+}
+.modal-card .mf input:not([type="checkbox"]):focus,
+.modal-card .mf select:focus,
+.modal-card .mf textarea:focus {
+  outline: none !important;
+  border-color: #1D4ED8 !important;
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.15) !important;
+}
+.modal-card .g2 {
+  gap: 12px !important;
+}
+#mantoLevModal .modal-foot {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #E2E8F0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* 2. Calendario de Manto a ancho completo (misma presencia que Calendario BBVA) */
+#view-manto .manto-wrap:has(#manto-subview-calendario:not(.hidden)) {
+  max-width: none !important;
+  width: 100% !important;
+}
+.mcal-wrap .cal-top-card {
+  padding: 11px 16px !important;
+}
+.mcal-wrap .cal-top-bar {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px 12px !important;
+}
+.mcal-wrap .cal-controls {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+.mcal-wrap .cal-kpis {
+  display: inline-flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+.mcal-wrap .cal-kpis > span {
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 10px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  font-size: 11.5px !important;
+  white-space: nowrap;
+}
+.mcal-wrap .cal-kpis > span b {
+  font-size: 13.5px !important;
+  margin: 0 !important;
+}
+.mcal-wrap .cal-side-head {
+  gap: 10px;
+}
+#mcal-selected-count {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+.mcal-wrap .cal-workspace {
+  align-items: stretch !important;
+}
+.mcal-wrap .cal-days-grid {
+  grid-auto-rows: minmax(98px, auto);
+}
