@@ -421,7 +421,7 @@ export function udaMatchesProvider(u, providerName) {
  if (parts.includes(target)) return true;
  // Coincidencia por palabra/token completo sin importar mayúsculas, minúsculas o acentos
  // Ej: si vinculas "euken", detecta "EUKEN", "Euken", "EUKEN SERVICIOS", "ING. EUKEN", etc.
- const escRe = target.replace(/[.*+?^${}()|[\]\]/g, '\$&');
+ const escRe = target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  const wordRe = new RegExp('(?:^|[^A-Z0-9])' + escRe + '(?:$|[^A-Z0-9])');
  return wordRe.test(raw);
 }
