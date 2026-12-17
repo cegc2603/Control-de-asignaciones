@@ -3911,3 +3911,91 @@ body.is-provider-mode #drawer .drawer-feedback {
     font-size: 11.5px;
   }
 }
+
+
+/* ============================================================================
+   v20 — BOTÓN RÁPIDO Y SUBMENÚ "ACCESO PROVEEDOR" CON DETECCIÓN EN VIVO
+   ============================================================================ */
+.permission-preset-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.permission-preset-bar .permission-preset {
+  margin: 0 !important;
+}
+.btn-prov-preset {
+  border-color: #93C5FD !important;
+  color: #1E40AF !important;
+  background: #F0F6FF !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.btn-prov-preset:hover {
+  background: #DBEAFE !important;
+  border-color: #3B82F6 !important;
+}
+.btn-prov-preset.is-on {
+  background: #0A2246 !important;
+  border-color: #0A2246 !important;
+  color: #FFFFFF !important;
+}
+
+.prov-quick-submenu {
+  background: #F8FAFF;
+  border: 1.5px solid #93C5FD;
+  border-left: 4px solid #1D4ED8;
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.prov-qs-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.prov-qs-head strong {
+  font-size: 13px;
+  font-weight: 800;
+  color: #0A2246;
+}
+.prov-qs-head span {
+  font-size: 11.5px;
+  color: #475569;
+}
+.prov-qs-row input {
+  width: 100%;
+  height: 36px !important;
+  padding: 0 11px !important;
+  border: 1px solid #93C5FD !important;
+  border-radius: 6px !important;
+  background: #FFFFFF !important;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: #0B192C;
+}
+.prov-qs-row input:focus {
+  outline: none;
+  border-color: #1D4ED8 !important;
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.15);
+}
+.prov-qs-match {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #EEF2F7;
+  color: #475569;
+}
+.prov-qs-match[data-hit="1"] {
+  background: #DCFCE7;
+  color: #166534;
+  border: 1px solid #86EFAC;
+}

@@ -99,14 +99,126 @@ const visitsOriginal=window.renderVisitasEditor;window.renderVisitasEditor=funct
 const costsOriginal=window.refreshCostEditor;window.refreshCostEditor=function(...args){const result=costsOriginal.apply(this,args);applyDrawerPermissions();return result;};
 const saveDrawerOriginal=window.saveDrawerChanges;window.saveDrawerChanges=function(){if(!['assignments.edit','deadlines.edit','documents.edit','visits.edit','finance.edit','links.add','links.delete','excel.apply'].some(can))return permissionDenied();return saveDrawerOriginal();};
 const filteredOriginal=window.getFilteredUdas;window.getFilteredUdas=function(){return filteredOriginal().filter(u=>Access?.canViewUda(currentAccount,u));};
-function permissionEditor(initial,disabled=false){
+
+function normalizeProvClient(str){
+ return String(str||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
+}
+function countMatchingProviderUdas(provName){
+ const target=normalizeProvClient(provName);
+ if(!target||!Array.isArray(udas))return {count:0,samples:[]};
+ const escRe=target.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+ const wordRe=new RegExp('(?:^|[^A-Z0-9])'+escRe+'(?:$|[^A-Z0-9])');
+ const matched=udas.filter(u=>{
+  if(!u||u.uda==='__SYS_CONFIG__')return false;
+  const raw=normalizeProvClient(u.prov||'');
+  if(!raw)return false;
+  if(raw===target)return true;
+  if(raw.split(/[,;/|]+/).map(s=>s.trim()).includes(target))return true;
+  return wordRe.test(raw);
+ });
+ return {count:matched.length,samples:matched.slice(0,3).map(u=>u.sucursal||u.uda)};
+}
+
+function permissionEditor(initial,disabled=false,provOpts={}){
  const root=document.createElement('div');root.className='permissions-editor';let value={...Object.fromEntries(Access.keys.map(k=>[k,false])),...initial};const inputs=new Map();
- if(!disabled){const preset=document.createElement('button');preset.type='button';preset.className='btn btn-line permission-preset';preset.textContent='Dejar en solo lectura';preset.onclick=()=>{value=Access.defaults();for(const [k,input] of inputs)input.checked=value[k];};root.append(preset);}
- for(const group of Access.groups){const fieldset=document.createElement('fieldset');fieldset.disabled=disabled;const legend=document.createElement('legend');legend.textContent=group.title;fieldset.append(legend);const list=document.createElement('div');list.className='permissions-grid';
-  for(const [key,label] of group.items){const control=document.createElement('label');control.className='permission-item';const input=document.createElement('input');input.type='checkbox';input.checked=value[key];input.dataset.permission=key;input.addEventListener('change',()=>{value=Access.setPermission(value,key,input.checked);for(const [k,box] of inputs)box.checked=value[k];});inputs.set(key,input);control.append(input,document.createTextNode(label));list.append(control);}fieldset.append(list);root.append(fieldset);
+ let isProvMode=!!provOpts.isProvider;
+ let provNameVal=String(provOpts.providerName||'').trim();
+ const fieldsetsWrap=document.createElement('div');fieldsetsWrap.className='permissions-groups-wrap';
+
+ // Submenú rápido de Acceso proveedor
+ const provPanel=document.createElement('div');provPanel.className='prov-quick-submenu'+(isProvMode?'':' hidden');
+ const provTitle=document.createElement('div');provTitle.className='prov-qs-head';
+ provTitle.innerHTML='<strong>Modo Acceso Proveedor activo</strong><span>Solo Calendario, Gantt de sus obras, Maps y subir fotos (sin montos ni gastos)</span>';
+ const provRow=document.createElement('div');provRow.className='prov-qs-row';
+ const provIn=document.createElement('input');provIn.type='text';provIn.setAttribute('list','list-proveedores');provIn.autocomplete='off';
+ provIn.placeholder='Nombre del proveedor a vincular (ej. euken)';provIn.value=provNameVal;
+ const provMatchBadge=document.createElement('div');provMatchBadge.className='prov-qs-match';
+ const updateMatchPreview=()=>{
+  const q=(provIn.value||'').trim();
+  if(!q){provMatchBadge.textContent='Escribe el nombre del proveedor (sin importar mayúsculas o minúsculas).';provMatchBadge.dataset.hit='0';return;}
+  const res=countMatchingProviderUdas(q);
+  provMatchBadge.dataset.hit=res.count>0?'1':'0';
+  provMatchBadge.textContent=res.count>0
+   ? `Detecta ${res.count} asignación(es) de "${q}" (${res.samples.join(', ')}${res.count>3?'…':''}).`
+   : `0 asignaciones actuales con "${q}" (en cuanto pongas "${q}" en Proveedor asignado de una UDA, le aparecerá en automático).`;
+ };
+ provIn.addEventListener('input',()=>{
+  provNameVal=provIn.value;
+  // Mantener sincronizado con el campo superior si existe
+  if(provOpts.isNewUser){const topIn=document.getElementById('new-user-provider-name');if(topIn&&topIn.value!==provIn.value)topIn.value=provIn.value;}
+  updateMatchPreview();
+ });
+ provRow.append(provIn);
+ provPanel.append(provTitle,provRow,provMatchBadge);
+
+ let btnReadOnly=null,btnProvPreset=null;
+ const syncPresetButtons=()=>{
+  if(btnProvPreset){btnProvPreset.classList.toggle('is-on',isProvMode);btnProvPreset.setAttribute('aria-pressed',String(isProvMode));}
+  if(btnReadOnly)btnReadOnly.classList.toggle('is-on',!isProvMode);
+  provPanel.classList.toggle('hidden',!isProvMode);
+  fieldsetsWrap.classList.toggle('hidden',isProvMode);
+  if(provOpts.isNewUser){
+   const topChk=document.getElementById('new-user-is-provider');
+   const topWrap=document.getElementById('new-user-provider-wrap');
+   if(topChk)topChk.checked=isProvMode;
+   if(topWrap)topWrap.classList.toggle('hidden',!isProvMode);
+  }
+  if(isProvMode)updateMatchPreview();
+ };
+
+ if(!disabled){
+  const presetBar=document.createElement('div');presetBar.className='permission-preset-bar';
+  btnReadOnly=document.createElement('button');btnReadOnly.type='button';btnReadOnly.className='btn btn-line permission-preset';btnReadOnly.textContent='Dejar en solo lectura';
+  btnReadOnly.onclick=()=>{
+   isProvMode=false;
+   value=Access.defaults();
+   for(const [k,input] of inputs)input.checked=value[k];
+   syncPresetButtons();
+  };
+
+  btnProvPreset=document.createElement('button');btnProvPreset.type='button';btnProvPreset.className='btn btn-line permission-preset btn-prov-preset';
+  btnProvPreset.innerHTML='<i class="fa-solid fa-key"></i> Acceso proveedor';
+  btnProvPreset.onclick=()=>{
+   isProvMode=!isProvMode;
+   if(isProvMode){
+    // Si aún no escribió nombre de proveedor, autollenar con el nombre de usuario (ej. "euken")
+    if(!provIn.value.trim()){
+     const candidate=provOpts.defaultUsername
+      ? provOpts.defaultUsername()
+      : (document.getElementById('new-user-provider-name')?.value||document.getElementById('new-user-name')?.value||'');
+     provIn.value=String(candidate||'').trim();
+     provNameVal=provIn.value;
+     if(provOpts.isNewUser){const topIn=document.getElementById('new-user-provider-name');if(topIn)topIn.value=provIn.value;}
+    }
+    for(const [k,input] of inputs)input.checked=(k==='gantt.view');
+    value=Object.fromEntries(Access.keys.map(k=>[k,k==='gantt.view']));
+    setTimeout(()=>provIn.focus(),20);
+   }else{
+    value=Access.defaults();
+    for(const [k,input] of inputs)input.checked=value[k];
+   }
+   syncPresetButtons();
+  };
+
+  presetBar.append(btnReadOnly,btnProvPreset);
+  root.append(presetBar,provPanel);
  }
- const hint=document.createElement('p');hint.className='hint';hint.textContent='Los permisos relacionados se activan juntos. Ver documentos puede mostrar importes dentro de los archivos. Los permisos del enlace también dependen de Drive o del servidor de origen. Administrar usuarios y contraseñas ajenas sigue siendo exclusivo del administrador.';root.append(hint);
- root.readPermissions=()=>Object.fromEntries(Access.keys.map(k=>[k,inputs.get(k).checked]));return root;
+
+ for(const group of Access.groups){const fieldset=document.createElement('fieldset');fieldset.disabled=disabled;const legend=document.createElement('legend');legend.textContent=group.title;fieldset.append(legend);const list=document.createElement('div');list.className='permissions-grid';
+  for(const [key,label] of group.items){const control=document.createElement('label');control.className='permission-item';const input=document.createElement('input');input.type='checkbox';input.checked=value[key];input.dataset.permission=key;input.addEventListener('change',()=>{value=Access.setPermission(value,key,input.checked);for(const [k,box] of inputs)box.checked=value[k];});inputs.set(key,input);control.append(input,document.createTextNode(label));list.append(control);}fieldset.append(list);fieldsetsWrap.append(fieldset);
+ }
+ const hint=document.createElement('p');hint.className='hint';hint.textContent='Los permisos relacionados se activan juntos. Ver documentos puede mostrar importes dentro de los archivos. Los permisos del enlace también dependen de Drive o del servidor de origen. Administrar usuarios y contraseñas ajenas sigue siendo exclusivo del administrador.';fieldsetsWrap.append(hint);
+ root.append(fieldsetsWrap);
+ syncPresetButtons();
+
+ root.readPermissions=()=>Object.fromEntries(Access.keys.map(k=>[k,inputs.get(k).checked]));
+ root.readProviderConfig=()=>({isProvider:isProvMode,providerName:isProvMode?(provIn.value||'').trim():''});
+ root.setProviderConfig=(on,nameStr)=>{
+  isProvMode=!!on;
+  if(typeof nameStr==='string'){provIn.value=nameStr;provNameVal=nameStr;}
+  syncPresetButtons();
+ };
+ return root;
 }
 let newUserEditor=null;
 window.renderSettingsUsers=async function(){
@@ -122,47 +234,43 @@ window.renderSettingsUsers=async function(){
     const details=document.createElement('details');details.className='account-permissions';const summary=document.createElement('summary');summary.textContent='Permisos y acceso';details.append(summary);
     const enabledLabel=document.createElement('label');enabledLabel.className='permission-item account-enabled';const enabled=document.createElement('input');enabled.type='checkbox';enabled.checked=user.enabled;enabled.disabled=user.role==='admin';enabledLabel.append(enabled,document.createTextNode('Puede iniciar sesión'));details.append(enabledLabel);
 
-    let provChk=null,provInput=null;
-    const editor=permissionEditor(user.permissions,user.role==='admin');
-    if(user.role!=='admin'){
-     const provBox=document.createElement('div');provBox.className='prov-bind-box';
-     const provLbl=document.createElement('label');provLbl.className='permission-item';
-     provChk=document.createElement('input');provChk.type='checkbox';provChk.checked=!!user.isProvider;
-     const provSpan=document.createElement('span');provSpan.textContent='Cuenta de Proveedor / Técnico (solo ve sus servicios asignados)';
-     provLbl.append(provChk,provSpan);
-     const provWrap=document.createElement('div');provWrap.className='prov-bind-input'+(user.isProvider?'':' hidden');
-     const pNameLbl=document.createElement('label');pNameLbl.textContent='Nombre del proveedor en UDAs';
-     provInput=document.createElement('input');provInput.type='text';provInput.setAttribute('list','list-proveedores');provInput.placeholder='Ej. OLIVER MELENDREZ';provInput.value=user.providerName||'';
-     provWrap.append(pNameLbl,provInput);
-     provBox.append(provLbl,provWrap);
-     details.append(provBox);
-     editor.classList.toggle('hidden',!!user.isProvider);
-     provChk.addEventListener('change',()=>{
-      provWrap.classList.toggle('hidden',!provChk.checked);
-      editor.classList.toggle('hidden',provChk.checked);
-     });
-    }
-
+    const editor=permissionEditor(user.permissions,user.role==='admin',{
+     isProvider:!!user.isProvider,
+     providerName:user.providerName||'',
+     defaultUsername:()=>user.u
+    });
     details.append(editor);
     const status=document.createElement('p');status.className='permission-status';status.setAttribute('role','status');
     if(user.role==='admin')status.textContent='El administrador principal conserva todos los permisos y no puede desactivarse.';
     else{const save=document.createElement('button');save.type='button';save.className='btn btn-primary';save.textContent='Guardar permisos de '+user.u;save.onclick=async()=>{if(save.disabled)return;
-     const isProv=!!provChk?.checked;const pName=(provInput?.value||'').trim();
-     if(isProv&&!pName){status.textContent='Escribe el nombre del proveedor asignado antes de guardar.';provInput?.focus();return;}
+     const pCfg=editor.readProviderConfig();const isProv=pCfg.isProvider;const pName=pCfg.providerName;
+     if(isProv&&!pName){status.textContent='Escribe el nombre del proveedor asignado antes de guardar.';return;}
      save.disabled=true;status.textContent='Guardando…';try{await api('user-permissions',{username:user.u,permissions:editor.readPermissions(),enabled:enabled.checked,version:user.version,isProvider:isProv,providerName:isProv?pName:''});status.textContent='Acceso actualizado en el servidor.';const updated=(await api('users')).users.find(u=>u.u===user.u);if(updated){user.version=updated.version;user.permissions=updated.permissions;user.enabled=updated.enabled;user.isProvider=updated.isProvider;user.providerName=updated.providerName;badge.className='pill '+(!updated.enabled?'pill-gray':updated.isProvider?'pill-amber':'pill-blue');badge.textContent=badgeTextOf(updated);}}catch(e){status.textContent=e.message;}finally{save.disabled=false;}};details.append(save);}
     details.append(status);card.append(details);
    }else{const note=document.createElement('p');note.className='hint';note.textContent=hasAnyWrite()?'Tus permisos son definidos por César.':'Tu cuenta puede consultar los módulos autorizados, sin modificar registros.';card.append(note);}
    card.append(buttons);list.append(card);
   }
-  if(isAdmin()&&!newUserEditor){newUserEditor=permissionEditor(Access.defaults());document.getElementById('new-user-permissions').append(newUserEditor);}
+  if(isAdmin()&&!newUserEditor){newUserEditor=permissionEditor(Access.defaults(),false,{isNewUser:true,defaultUsername:()=>document.getElementById('new-user-name')?.value||''});document.getElementById('new-user-permissions').append(newUserEditor);}
   applyPermissionUI();
  }catch(e){list.textContent=e.message;}finally{list.removeAttribute('aria-busy');}
 };
 window.addNewAppUser=async function(){
- if(!isAdmin())return permissionDenied();const u=document.getElementById('new-user-name'),p=document.getElementById('new-user-pass'),isProv=!!document.getElementById('new-user-is-provider')?.checked,provIn=document.getElementById('new-user-provider-name'),button=document.querySelector('[onclick="addNewAppUser()"]'),status=document.getElementById('new-user-status');
- if(isProv&&!(provIn?.value||'').trim()){status.textContent='Escribe el nombre del proveedor para vincular sus asignaciones.';provIn?.focus();return;}
+ if(!isAdmin())return permissionDenied();
+ const u=document.getElementById('new-user-name'),p=document.getElementById('new-user-pass'),topChk=document.getElementById('new-user-is-provider'),topIn=document.getElementById('new-user-provider-name'),button=document.querySelector('[onclick="addNewAppUser()"]'),status=document.getElementById('new-user-status');
+ const edCfg=newUserEditor?.readProviderConfig?newUserEditor.readProviderConfig():{isProvider:false,providerName:''};
+ const isProv=!!(edCfg.isProvider||topChk?.checked);
+ let provName=(edCfg.providerName||topIn?.value||'').trim();
+ if(isProv&&!provName)provName=u.value.trim();
+ if(isProv&&!provName){status.textContent='Escribe el nombre del proveedor para vincular sus asignaciones.';topIn?.focus();return;}
  if(button.disabled)return;button.disabled=true;status.textContent='Creando usuario…';
- try{await api('user-create',{username:u.value.trim().toLowerCase(),password:p.value,permissions:newUserEditor?.readPermissions()||Access.defaults(),enabled:document.getElementById('new-user-enabled').checked,isProvider:isProv,providerName:isProv?(provIn?.value||'').trim():''});u.value='';p.value='';if(provIn)provIn.value='';const pChk=document.getElementById('new-user-is-provider');if(pChk){pChk.checked=false;window.toggleNewUserProviderMode();}status.textContent=isProv?'Cuenta de proveedor creada y vinculada en el servidor.':'Usuario creado con los permisos seleccionados.';newUserEditor=null;document.getElementById('new-user-permissions').replaceChildren();await renderSettingsUsers();}catch(e){status.textContent=e.message;}finally{button.disabled=false;}
+ try{
+  await api('user-create',{username:u.value.trim().toLowerCase(),password:p.value,permissions:newUserEditor?.readPermissions()||Access.defaults(),enabled:document.getElementById('new-user-enabled').checked,isProvider:isProv,providerName:isProv?provName:''});
+  u.value='';p.value='';if(topIn)topIn.value='';if(topChk)topChk.checked=false;
+  document.getElementById('new-user-provider-wrap')?.classList.add('hidden');
+  document.getElementById('btn-top-prov-quick')?.classList.remove('is-on');
+  status.textContent=isProv?`Cuenta de proveedor creada y vinculada a "${provName}".`:'Usuario creado con los permisos seleccionados.';
+  newUserEditor=null;document.getElementById('new-user-permissions').replaceChildren();await renderSettingsUsers();
+ }catch(e){status.textContent=e.message;}finally{button.disabled=false;}
 };
 window.exportJSON=async function(){
  if(!can('data.export'))return permissionDenied();try{const result=await api('export'),blob=new Blob([JSON.stringify(result.data,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='respaldo_asignaciones_'+formatDateISO(TODAY)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}catch(e){alert(e.message);}
@@ -174,11 +282,35 @@ window.openSettings=function(...args){
  if(typeof loadAdminDriveSettings==='function')loadAdminDriveSettings();
  return origOpenSettingsGuard.apply(this,args);
 };
-window.toggleNewUserProviderMode=function(){
+window.updateTopProviderPreview=function(){
+ const inp=document.getElementById('new-user-provider-name');
+ const badge=document.getElementById('new-user-provider-match');
+ if(!inp||!badge)return;
+ const q=inp.value.trim();
+ if(newUserEditor?.setProviderConfig)newUserEditor.setProviderConfig(true,q);
+ if(!q){badge.textContent='Escribe el nombre del proveedor (ej. euken) — detecta mayúsculas y minúsculas automáticamente.';badge.dataset.hit='0';return;}
+ const res=countMatchingProviderUdas(q);
+ badge.dataset.hit=res.count>0?'1':'0';
+ badge.textContent=res.count>0
+  ? `Detecta ${res.count} asignación(es) de "${q}" (${res.samples.join(', ')}${res.count>3?'…':''}).`
+  : `0 asignaciones actuales con "${q}" (cuando pongas "${q}" en Proveedor asignado de una UDA, le aparecerá automáticamente).`;
+};
+window.toggleNewUserProviderMode=function(fromQuickBtn){
  const chk=document.getElementById('new-user-is-provider');
  const wrap=document.getElementById('new-user-provider-wrap');
- const permsDet=document.getElementById('new-user-perms-details');
+ const qBtn=document.getElementById('btn-top-prov-quick');
+ const inp=document.getElementById('new-user-provider-name');
+ const uIn=document.getElementById('new-user-name');
+ if(fromQuickBtn&&chk)chk.checked=!chk.checked;
  const on=!!chk?.checked;
+ if(qBtn){qBtn.classList.toggle('is-on',on);qBtn.setAttribute('aria-pressed',String(on));}
  if(wrap)wrap.classList.toggle('hidden',!on);
- if(permsDet)permsDet.classList.toggle('hidden',on);
+ if(on&&inp&&!inp.value.trim()&&uIn?.value.trim()){
+  inp.value=uIn.value.trim();
+ }
+ if(newUserEditor?.setProviderConfig)newUserEditor.setProviderConfig(on,inp?.value||'');
+ if(on){
+  window.updateTopProviderPreview();
+  setTimeout(()=>inp?.focus(),20);
+ }
 };

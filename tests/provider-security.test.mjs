@@ -12,6 +12,9 @@ test('provider matching is case/accent-insensitive and never matches unassigned 
  assert.equal(normalizeProviderKey('  Óliver   Meléndrez '), 'OLIVER MELENDREZ');
  assert.equal(udaMatchesProvider({ uda: 'U1', prov: 'Óliver Meléndrez' }, 'oliver melendrez'), true);
  assert.equal(udaMatchesProvider({ uda: 'U2', prov: 'ITS MAID / Oliver Melendrez' }, 'OLIVER MELENDREZ'), true);
+ assert.equal(udaMatchesProvider({ uda: 'U2B', prov: 'EUKEN' }, 'euken'), true);
+ assert.equal(udaMatchesProvider({ uda: 'U2C', prov: 'Euken Servicios' }, 'EUKEN'), true);
+ assert.equal(udaMatchesProvider({ uda: 'U2D', prov: 'Ing. Eukén' }, 'euken'), true);
  assert.equal(udaMatchesProvider({ uda: 'U3', prov: 'CARLOS RAMOS' }, 'OLIVER MELENDREZ'), false);
  assert.equal(udaMatchesProvider({ uda: 'U4', prov: '' }, 'OLIVER MELENDREZ'), false);
  assert.equal(udaMatchesProvider({ uda: '__SYS_CONFIG__', prov: 'OLIVER MELENDREZ' }, 'OLIVER MELENDREZ'), false);

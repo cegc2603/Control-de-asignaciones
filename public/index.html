@@ -34,7 +34,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/app.css?v=20261216f">
-<link rel="stylesheet" href="/enterprise.css?v=20261217b">
+<link rel="stylesheet" href="/enterprise.css?v=20261217c">
 <meta name="robots" content="noindex,nofollow">
 </head>
 <body>
@@ -1957,21 +1957,24 @@
           <div class="mf"><label for="new-user-name">Usuario</label><input type="text" id="new-user-name" autocomplete="off"></div>
           <div class="mf"><label for="new-user-pass">Contraseña</label><input type="password" id="new-user-pass" autocomplete="new-password"></div>
         </div>
-        <div class="prov-bind-box">
-          <label class="permission-item">
-            <input id="new-user-is-provider" type="checkbox" onchange="toggleNewUserProviderMode()">
-            <span><b>Cuenta de Proveedor / Técnico</b> (solo ve sus servicios asignados, Maps y carga de fotos)</span>
-          </label>
-          <div id="new-user-provider-wrap" class="prov-bind-input hidden">
-            <label for="new-user-provider-name">Nombre del proveedor (igual a como lo escribes en "Proveedor asignado" de la UDA)</label>
-            <input type="text" id="new-user-provider-name" list="list-proveedores" autocomplete="off" placeholder="Ej. OLIVER MELENDREZ">
-            <small class="hint">El servidor filtrará automáticamente las asignaciones y ocultará montos, gastos, notas internas y demás módulos.</small>
-          </div>
-        </div>
+        <input id="new-user-is-provider" type="checkbox" class="hidden" onchange="toggleNewUserProviderMode(false)">
         <div class="row-btns" style="margin-top:6px">
           <button type="button" onclick="addNewAppUser()" class="btn btn-primary"><i class="fa-solid fa-plus"></i> Crear usuario</button>
+          <button type="button" id="btn-top-prov-quick" onclick="toggleNewUserProviderMode(true)" class="btn btn-line btn-prov-preset" aria-pressed="false">
+            <i class="fa-solid fa-key"></i> Acceso proveedor
+          </button>
         </div>
-        <label class="permission-item"><input id="new-user-enabled" type="checkbox" checked>Puede iniciar sesión</label>
+        <div id="new-user-provider-wrap" class="prov-quick-submenu hidden" style="margin-top:10px">
+          <div class="prov-qs-head">
+            <strong>Vincular con nombre del proveedor</strong>
+            <span>No distingue mayúsculas, minúsculas ni acentos (ej. "euken" detecta "EUKEN", "Euken", etc.)</span>
+          </div>
+          <div class="prov-qs-row">
+            <input type="text" id="new-user-provider-name" list="list-proveedores" autocomplete="off" placeholder="Escribe el proveedor (ej. euken)" oninput="updateTopProviderPreview()">
+          </div>
+          <div id="new-user-provider-match" class="prov-qs-match" data-hit="0"></div>
+        </div>
+        <label class="permission-item" style="margin-top:8px"><input id="new-user-enabled" type="checkbox" checked>Puede iniciar sesión</label>
         <details class="account-permissions" id="new-user-perms-details"><summary>Permisos iniciales</summary><div id="new-user-permissions"></div></details>
         <p id="new-user-status" role="status"></p></div>
       </div>
@@ -2056,7 +2059,7 @@
 <script src="/sanitize.js?v=20261216i" defer></script>
 <script src="/app.js?v=20261217a" defer></script>
 <script src="/cloud.js?v=20261216f" defer></script>
-<script src="/permissions-ui.js?v=20261217a" defer></script>
+<script src="/permissions-ui.js?v=20261217c" defer></script>
 <script src="/documents.js" defer></script>
 <script src="/drawer-flow.js" defer></script>
 <script src="/search-ui.js" defer></script>
