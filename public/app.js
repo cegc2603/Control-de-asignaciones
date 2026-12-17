@@ -142,7 +142,7 @@ function updateNavCounters() {
 
 
 function switchMainView(view) {
-    ['gantt', 'calendario', 'completadas', 'canceladas', 'gastos', 'proyecciones', 'manto'].forEach(v => {
+    ['gantt', 'calendario', 'completadas', 'canceladas', 'gastos', 'proyecciones', 'manto', 'guia'].forEach(v => {
         const pane = document.getElementById('view-' + v);
         const nav = document.getElementById('nav-' + v);
         if (pane) pane.classList.toggle('hidden', v !== view);
@@ -2338,6 +2338,15 @@ window.syncDrawerTimelineLayout = syncDrawerTimelineLayout;
 window.setCompletadasFilter = setCompletadasFilter;
 window.setCompletadasMode = setCompletadasMode;
 window.setCanceladasMode = setCanceladasMode;
+function filterGuiaSections(secKey, btnEl) {
+    document.querySelectorAll('#view-guia .guia-pill').forEach(b => b.classList.toggle('on', b === btnEl));
+    document.querySelectorAll('#view-guia .guia-sec[data-guia-group]').forEach(sec => {
+        const grp = sec.getAttribute('data-guia-group');
+        sec.classList.toggle('hidden', secKey !== 'ALL' && grp !== secKey);
+    });
+}
+window.filterGuiaSections = filterGuiaSections;
+
 
 function openDrawer(idx) {
     selectedUdaIndex = idx;

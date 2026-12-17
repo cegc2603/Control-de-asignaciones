@@ -20,7 +20,8 @@
     canceladas: 'Canceladas',
     gastos: 'Control de Gastos',
     proyecciones: 'Proyecciones y Simulador',
-    manto: 'Manto · Reportes Preventivos'
+    manto: 'Manto · Reportes Preventivos',
+    guia: 'Guía del Puesto'
   };
 
   var cmdItems = [];
@@ -188,7 +189,8 @@
       { id: 'canceladas', icon: 'fa-ban', title: 'Ir a Canceladas', sub: 'Asignaciones canceladas o desestimadas' },
       { id: 'gastos', icon: 'fa-receipt', title: 'Ir a Control de Gastos', sub: 'Movimientos y resumen financiero por UDA' },
       { id: 'proyecciones', icon: 'fa-chart-line', title: 'Ir a Proyecciones', sub: 'Simulador de cuadrilla propia vs. proveedor' },
-      { id: 'manto', icon: 'fa-wrench', title: 'Ir a Manto · Reportes Preventivos', sub: 'Generador independiente Antes / Después' }
+      { id: 'manto', icon: 'fa-wrench', title: 'Ir a Manto · Reportes Preventivos', sub: 'Generador independiente Antes / Después' },
+      { id: 'guia', icon: 'fa-book-open', title: 'Ir a Guía del Puesto', sub: 'Flujo BBVA, macro de Fichero/Carátula, extras y cierre' }
     ];
 
     navEntries.forEach(function (n) {

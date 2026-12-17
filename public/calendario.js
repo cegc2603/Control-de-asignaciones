@@ -8,11 +8,11 @@
   'use strict';
 
   var EVENT_TYPES = [
-    { key: 'OBRA',   label: 'Inicios y cierres de obra', cls: 'ev-exec',  dot: '#1B6EC2' },
-    { key: 'LIMITE', label: 'Límites y vencimientos',    cls: 'ev-late',  dot: '#D63B3B' },
-    { key: 'VISITA', label: 'Visitas a sucursal',        cls: 'ev-visit', dot: '#13A8AA' },
-    { key: 'CERT',   label: 'Certificaciones y llegada', cls: 'ev-cert',  dot: '#E5951A' },
-    { key: 'COBRO',  label: 'Facturas y pagos',          cls: 'ev-pay',   dot: '#16935E' }
+    { key: 'VISITA', label: 'Visitas programadas',       desc: 'Levantamientos y visitas en sitio', cls: 'ev-visit', dot: '#4F46E5' },
+    { key: 'OBRA',   label: 'Obra (inicio / cierre)',    desc: 'Arranque, ejecución y término',     cls: 'ev-exec',  dot: '#1D4ED8' },
+    { key: 'CERT',   label: 'Certificación y llegada',   desc: 'Llegada UDA, envío o reagenda',    cls: 'ev-cert',  dot: '#D97706' },
+    { key: 'LIMITE', label: 'Límites y vencimientos',    desc: 'Plazos o alertas vencidas',         cls: 'ev-late',  dot: '#DC2626' },
+    { key: 'COBRO',  label: 'Facturas y pagos',          desc: 'Facturación y cobros',              cls: 'ev-pay',   dot: '#15803D' }
   ];
 
   var MONTHS_ES = [
@@ -841,6 +841,39 @@
     }
   };
 
+
+  function renderCalendarLegend(monthEvents, overdueEvents) {
+    var host = el('cal-legend-bar');
+    if (!host) return;
+    var itemsHtml = EVENT_TYPES.map(function (t) {
+      var on = !!calState.enabledTypes[t.key];
+      var cnt = (monthEvents || []).filter(function (e) { return e.type === t.key; }).length;
+      return '<button type="button" class="cal-leg-item' + (on ? ' is-on' : ' is-off') + '" data-cal-type="' + t.key + '" aria-pressed="' + on + '" title="Clic para mostrar u ocultar ' + esc(t.label) + '">' +
+        '<span class="cal-leg-swatch ' + t.cls + '" style="--leg-c:' + t.dot + '"></span>' +
+        '<span class="cal-leg-txt">' +
+          '<strong>' + esc(t.label) + '</strong>' +
+          '<small>' + esc(t.desc) + '</small>' +
+        '</span>' +
+        '<b class="cal-leg-cnt">' + cnt + '</b>' +
+      '</button>';
+    }).join('');
+
+    var urgCnt = (overdueEvents || []).length;
+    var urgHtml =
+      '<button type="button" class="cal-leg-item cal-leg-urgent' + (urgCnt > 0 ? ' has-urg' : '') + '" onclick="calToggleOverduePanel()" title="Ver asignaciones vencidas">' +
+        '<span class="cal-leg-swatch ev-urgent" style="--leg-c:#B91C1C"></span>' +
+        '<span class="cal-leg-txt">' +
+          '<strong>Alerta vencida</strong>' +
+          '<small>Requiere atención inmediata</small>' +
+        '</span>' +
+        '<b class="cal-leg-cnt">' + urgCnt + '</b>' +
+      '</button>';
+
+    host.innerHTML =
+      '<div class="cal-leg-head"><strong>Simbología de colores</strong><span>Toca un tipo para filtrar</span></div>' +
+      '<div class="cal-leg-grid">' + itemsHtml + urgHtml + '</div>';
+  }
+
   window.renderCalendarioView = function () {
     if (!el('view-calendario')) return;
     wireCalendarEvents();
@@ -874,5 +907,6 @@
     else renderAgendaMode(monthEvents);
 
     renderDaySidebar(byDate, allEvents);
+    renderCalendarLegend(monthEvents, overdueEvents);
   };
 })();
