@@ -2826,3 +2826,17 @@ document.addEventListener('keydown', e => {
 });
 
 
+
+
+function openGuiaImageZoom(src, caption) {
+    const modal = document.getElementById('evLightboxModal');
+    const img = document.getElementById('ev-lb-img');
+    const cap = document.getElementById('ev-lb-caption');
+    const ext = document.getElementById('ev-lb-open-drive');
+    if (!modal || !img) return;
+    img.src = src;
+    if (cap) cap.textContent = caption || '';
+    if (ext) ext.classList.add('hidden');
+    modal.classList.add('open');
+}
+window.openGuiaImageZoom = openGuiaImageZoom;
