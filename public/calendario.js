@@ -392,20 +392,20 @@
       }
       if (u.fFin) {
         pushEv(u.fFin, 'OBRA', 'Fin obra', 'Obra terminada · ' + u.sucursal, u.desc, false);
-        // Recordatorio de entrega de cierre (10 días naturales tras fin de obra) — exclusivo para el administrador
-        var closeComplete = !!(u.ppt && u.actaEnt && u.caratula);
-        var closeDays = (u.slaClose === 0) ? 0 : 10;
-        if (isAdminViewer && !closeComplete && !done && closeDays > 0) {
+        // Plazo de entrega de cierre (10 días naturales tras fin de obra) — exclusivo para el administrador
+        // Independiente de las casillas de documentos: se quita al marcar "Cierre enviado" o al quedar Pagada
+        var isPaid = u.estatus === 'Pagada' || !!u.fPago;
+        if (isAdminViewer && !sMeta.cierreEnviado && !isPaid) {
           var dFin = parseDate(u.fFin);
           if (dFin) {
-            var limCloseISO = formatDateISO(addDays(dFin, closeDays));
+            var limCloseISO = formatDateISO(addDays(dFin, 10));
             var closeLate = limCloseISO < todayISO;
             pushEv(
               limCloseISO,
               'LIMITE',
               closeLate ? 'Cierre vencido' : 'Entregar cierre',
-              'Entrega expediente cierre · ' + u.sucursal,
-              '10 días naturales tras fin de obra (PPT, Carátula, Actas)',
+              'Entrega de cierre · ' + u.sucursal,
+              'Tienes hasta el ' + formatShort(limCloseISO) + ' (10 días naturales tras fin de obra). Marca "Cierre enviado" cuando lo entregues.',
               closeLate || limCloseISO === todayISO
             );
           }

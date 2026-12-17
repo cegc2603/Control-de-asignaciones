@@ -34,7 +34,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/app.css?v=20261216f">
-<link rel="stylesheet" href="/enterprise.css?v=20261217e">
+<link rel="stylesheet" href="/enterprise.css?v=20261217k">
 <meta name="robots" content="noindex,nofollow">
 </head>
 <body>
@@ -1479,6 +1479,13 @@
               <input type="date" id="edit-f-fin">
             </div>
           </div>
+
+          <div class="cierre-enviado-bar" id="cierre-enviado-bar">
+            <label class="switch cierre-env-switch" style="margin:0">
+              <input type="checkbox" id="edit-cierre-enviado" onchange="onToggleCierreEnviado()">
+              <span><b>Cierre enviado</b> (marca automáticamente los 7 documentos como completos y quita el pendiente del calendario)</span>
+            </label>
+          </div>
         </div>
 
         <section class="sec d-card" id="work-expediente">
@@ -2183,15 +2190,15 @@
 </div>
 <script src="/vendor/purify.min.js" defer></script>
 <script src="/sanitize.js?v=20261217d" defer></script>
-<script src="/app.js?v=20261217i" defer></script>
+<script src="/app.js?v=20261217k" defer></script>
 <script src="/cloud.js?v=20261216f" defer></script>
-<script src="/permissions-ui.js?v=20261217c" defer></script>
+<script src="/permissions-ui.js?v=20261217k" defer></script>
 <script src="/documents.js" defer></script>
 <script src="/drawer-flow.js" defer></script>
 <script src="/search-ui.js" defer></script>
 <script src="/view-prefs.js" defer></script>
 <script src="/proyecciones-extra.js" defer></script>
-<script src="/calendario.js?v=20261217i" defer></script>
+<script src="/calendario.js?v=20261217k" defer></script>
 <script src="/mobile-ui.js?v=20261215f" defer></script>
 <script src="/mini-zip.js?v=20261215f" defer></script>
 <script src="/fotos-ia.js?v=20261215r" defer></script>

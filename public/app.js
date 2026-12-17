@@ -665,7 +665,7 @@ function isMetaVisitEntry(v) {
     return !!(v && typeof v.n === 'string' && v.n.indexOf('__META__:') === 0);
 }
 function getUdaScheduleMeta(u) {
-    const def = { hCertProg: '', hIni: '', certReagenda: false, certMotivo: '' };
+    const def = { hCertProg: '', hIni: '', certReagenda: false, certMotivo: '', cierreEnviado: false };
     if (!u) return def;
     if (u.hCertProg) def.hCertProg = u.hCertProg;
     if (u.hIni) def.hIni = u.hIni;
@@ -677,6 +677,7 @@ function getUdaScheduleMeta(u) {
             if (typeof parsed.hIni === 'string') def.hIni = parsed.hIni;
             if (typeof parsed.certReagenda === 'boolean') def.certReagenda = parsed.certReagenda;
             if (typeof parsed.certMotivo === 'string') def.certMotivo = parsed.certMotivo;
+            if (typeof parsed.cierreEnviado === 'boolean') def.cierreEnviado = parsed.cierreEnviado;
         } catch {}
     }
     return def;
@@ -711,9 +712,10 @@ function packVisitasForStorage(visitasArr, metaObj) {
         hCertProg: (metaObj?.hCertProg && /^\d{2}:\d{2}$/.test(metaObj.hCertProg)) ? metaObj.hCertProg : '',
         hIni: (metaObj?.hIni && /^\d{2}:\d{2}$/.test(metaObj.hIni)) ? metaObj.hIni : '',
         certReagenda: !!metaObj?.certReagenda,
-        certMotivo: String(metaObj?.certMotivo || '').trim().slice(0, 300)
+        certMotivo: String(metaObj?.certMotivo || '').trim().slice(0, 300),
+        cierreEnviado: !!metaObj?.cierreEnviado
     };
-    if (m.hCertProg || m.hIni || m.certReagenda || m.certMotivo) {
+    if (m.hCertProg || m.hIni || m.certReagenda || m.certMotivo || m.cierreEnviado) {
         packed.push({ f: '2099-12-31', n: '__META__:' + JSON.stringify(m) });
     }
     return packed;
@@ -722,6 +724,17 @@ function toggleCertReagenda() {
     const on = !!document.getElementById('edit-cert-reagenda')?.checked;
     document.getElementById('wrap-cert-reagenda-motivo')?.classList.toggle('hidden', !on);
 }
+function onToggleCierreEnviado() {
+    const on = !!document.getElementById('edit-cierre-enviado')?.checked;
+    if (on) {
+        ['chk-vobo', 'chk-accesos', 'chk-cert', 'chk-caratula', 'chk-actaini', 'chk-actaent', 'chk-ppt'].forEach(id => {
+            const box = document.getElementById(id);
+            if (box && !box.disabled) box.checked = true;
+        });
+        if (typeof updateDrawerChecklistMeter === 'function') updateDrawerChecklistMeter();
+    }
+}
+window.onToggleCierreEnviado = onToggleCierreEnviado;
 window.getUdaScheduleMeta = getUdaScheduleMeta;
 window.parseRealVisitas = parseRealVisitas;
 window.isMetaVisitEntry = isMetaVisitEntry;
@@ -2254,6 +2267,7 @@ function buildUdaTimelineMarkup(u, overrideComment) {
     }
 
     if (u.fFin) items.push({ date: u.fFin, sort: u.fFin + ' 17:00', label: 'Obra terminada', sub: '', tone: 'done' });
+    if (sMeta.cierreEnviado) items.push({ date: u.fFin || '', sort: (u.fFin || '9999-12-15') + ' 17:30', label: 'Cierre enviado', sub: 'Documentación completa', tone: 'done', dateText: 'Enviado' });
 
     if (u.fFact) {
         items.push({ date: u.fFact, sort: u.fFact + ' 18:00', label: 'Factura', sub: '', tone: 'done' });
@@ -2405,6 +2419,7 @@ function openDrawer(idx) {
     const hIniEl = document.getElementById('edit-h-ini'); if (hIniEl) hIniEl.value = sMeta.hIni || '';
     document.getElementById('edit-f-lim').value = u.fLim || '';
     document.getElementById('edit-f-fin').value = u.fFin || '';
+    const cierreEnvEl = document.getElementById('edit-cierre-enviado'); if (cierreEnvEl) cierreEnvEl.checked = !!sMeta.cierreEnviado;
     const fFactEl = document.getElementById('edit-f-fact');
     if (fFactEl) fFactEl.value = u.fFact || '';
     const fPagoEl = document.getElementById('edit-f-pago');
@@ -2533,13 +2548,15 @@ async function saveDrawerChanges() {
     u.alcancesPend = document.getElementById('edit-alcances').checked;
     u.fCot = document.getElementById('edit-f-cot').value;
     u.fIni = document.getElementById('edit-f-ini').value;
+    const cierreEnvOn = !!document.getElementById('edit-cierre-enviado')?.checked;
     const nextMeta = canEditTimes ? {
         hCertProg: document.getElementById('edit-h-cert-prog')?.value || '',
         hIni: document.getElementById('edit-h-ini')?.value || '',
         certReagenda: !!document.getElementById('edit-cert-reagenda')?.checked && !u.fVisitaCert && !u.fCert,
         certMotivo: (document.getElementById('edit-cert-reagenda')?.checked && !u.fVisitaCert && !u.fCert)
             ? (document.getElementById('edit-cert-reagenda-motivo')?.value || '')
-            : ''
+            : '',
+        cierreEnviado: cierreEnvOn
     } : prevMeta;
     if (canEditTimes) {
         u.visitas = packVisitasForStorage(drawerVisitas, nextMeta);
