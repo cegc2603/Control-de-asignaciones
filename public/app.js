@@ -767,12 +767,14 @@ function autoSyncDrawerFlow(source) {
     const cierreOn = !!document.getElementById('edit-cierre-enviado')?.checked;
 
     if (source === 'estatus') {
+        const cEl = document.getElementById('edit-cierre-enviado');
         if (cur === 'Por cobrar' || cur === 'Pagada') {
-            const cEl = document.getElementById('edit-cierre-enviado');
             if (cEl && !cEl.disabled && !cEl.checked) {
                 cEl.checked = true;
                 onToggleCierreEnviado();
             }
+        } else if (cEl && !cEl.disabled && cEl.checked) {
+            cEl.checked = false;
         }
         return;
     }
@@ -2606,10 +2608,7 @@ async function saveDrawerChanges() {
     if (dirInput) { const dirVal = dirInput.value.trim(); if (dirVal || 'direccion' in u) u.direccion = dirVal; }
     u.desc = document.getElementById('edit-desc').value.trim();
     const rawSelEst = document.getElementById('edit-estatus').value;
-    const cierreMarked = !!document.getElementById('edit-cierre-enviado')?.checked;
-    u.estatus = (cierreMarked && !['Cancelada', 'Desestimada'].includes(rawSelEst))
-        ? (udas[selectedUdaIndex]?.estatus === 'Pagada' && rawSelEst === 'Por cobrar' ? 'Pagada' : 'Por cobrar')
-        : rawSelEst;
+    u.estatus = (udas[selectedUdaIndex]?.estatus === 'Pagada' && rawSelEst === 'Por cobrar') ? 'Pagada' : rawSelEst;
     u.encargado = document.getElementById('edit-encargado').value.trim();
     u.tipo = document.getElementById('edit-tipo').value;
     u.fichero = document.getElementById('edit-fichero').value;
@@ -2629,7 +2628,7 @@ async function saveDrawerChanges() {
     u.alcancesPend = document.getElementById('edit-alcances').checked;
     u.fCot = document.getElementById('edit-f-cot').value;
     u.fIni = document.getElementById('edit-f-ini').value;
-    const cierreEnvOn = !!document.getElementById('edit-cierre-enviado')?.checked;
+    const cierreEnvOn = !!document.getElementById('edit-cierre-enviado')?.checked && ['Por cobrar', 'Pagada', 'Completado', 'Completada'].includes(u.estatus);
     const nextMeta = canEditTimes ? {
         hCertProg: document.getElementById('edit-h-cert-prog')?.value || '',
         hIni: document.getElementById('edit-h-ini')?.value || '',
@@ -2660,9 +2659,9 @@ async function saveDrawerChanges() {
     u.ppt = document.getElementById('chk-ppt').checked;
 
     u.prov = document.getElementById('edit-prov').value;
-    u.costo = parseFloat(document.getElementById('edit-costo').value) || 0;
+    u.costo = Math.round((parseFloat(document.getElementById('edit-costo').value) || 0) * 100) / 100;
     if((can('links.add')||can('links.delete'))&&!Core.equal(u.documentos||[],drawerDocuments))u.documentos=Core.clone(drawerDocuments);
-    u.venta = parseFloat(document.getElementById('edit-venta').value) || 0;
+    u.venta = Math.round((parseFloat(document.getElementById('edit-venta').value) || 0) * 100) / 100;
     if(can('finance.edit'))u.montoAprobado = document.getElementById('edit-monto-aprobado').checked;
     u.comentarios = document.getElementById('edit-comentarios').value;
 
@@ -2677,7 +2676,7 @@ async function saveDrawerChanges() {
     setDrawerSaving(true);
     try{
         const success=await saveData();
-        if(success){const saved=udas[selectedUdaIndex];renderDrawerTimeline(saved);const drSuc=document.getElementById('drawer-sucursal');if(drSuc)drSuc.textContent=saved.sucursal;document.getElementById('drawer-cr').textContent=`CR ${saved.cr}${saved.os ? ' · OS ' + saved.os : ''} · ${DocTools.stateName(saved.region)}`;document.getElementById('drawer-desc').textContent=saved.desc;if(typeof renderDrawerGastos==='function')renderDrawerGastos(saved.uda,saved.venta||0);excelSalePending=false;renderWorkDocuments();drawerBaseline=readDrawerState();if(formDraft?.scope==='drawer')formDraft=null;persistDraft();updateDrawerStatus('Cambios guardados en el servidor.');}
+        if(success){const saved=udas[selectedUdaIndex];const cBox=document.getElementById('edit-cierre-enviado');if(cBox)cBox.checked=!!(getUdaScheduleMeta(saved).cierreEnviado||['Por cobrar','Pagada','Completado','Completada'].includes(saved.estatus));if(typeof updateDrawerHeaderStatus==='function')updateDrawerHeaderStatus();renderDrawerTimeline(saved);const drSuc=document.getElementById('drawer-sucursal');if(drSuc)drSuc.textContent=saved.sucursal;document.getElementById('drawer-cr').textContent=`CR ${saved.cr}${saved.os ? ' · OS ' + saved.os : ''} · ${DocTools.stateName(saved.region)}`;document.getElementById('drawer-desc').textContent=saved.desc;if(typeof renderDrawerGastos==='function')renderDrawerGastos(saved.uda,saved.venta||0);excelSalePending=false;renderWorkDocuments();drawerBaseline=readDrawerState();if(formDraft?.scope==='drawer')formDraft=null;persistDraft();updateDrawerStatus('Cambios guardados en el servidor.');}
         else showDrawerError(document.getElementById('sync-status').textContent);
     }catch(error){showDrawerError(error.message);}
     finally{setDrawerSaving(false);}
