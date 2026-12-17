@@ -234,10 +234,10 @@ function renderMiniGanttInto(containerId, list, isCancelledList) {
         const barCls = isCancelledList ? 'm-cancel' : (u.estatus === 'Pagada' || u.fPago ? 'm-done' : 'm-work');
         const dateTxt = `${formatShort(u.fAsig)} – ${fmtD(info.overallEnd)}`;
         return `
-            <div class="mg-row" onclick="openDrawerByUda('${u.uda}')" role="button" tabindex="0">
+            <div class="mg-row" data-row-uda="${escapeText(u.uda)}" role="button" tabindex="0">
                 <div class="mg-left">
                     <div class="mg-suc">${escapeText(u.sucursal)} <small>${escapeText(DocTools.stateName(u.region))}</small></div>
-                    <div class="mg-meta">${escapeText(u.uda)} · <span class="${statusClass(u.estatus)}">${escapeText(displayStatus(u.estatus))}</span></div>
+                    <div class="mg-meta">${u.cr ? ('CR ' + escapeText(u.cr) + ' · ') : ''}<span class="${statusClass(u.estatus)}">${escapeText(displayStatus(u.estatus))}</span></div>
                 </div>
                 <div class="mg-track">
                     <div class="bar-m ${barCls}" style="left:${startPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%" title="${escapeText(u.sucursal)} · ${dateTxt}">
@@ -276,16 +276,14 @@ function renderCompletadasView() {
         const docsCount = [u.vobo, u.accesos, u.cert, u.caratula, u.actaIni, u.actaEnt, u.ppt].filter(Boolean).length;
 
         return `
-            <tr onclick="openDrawerByUda('${u.uda}')">
-                <td><b>${u.uda}</b></td>
-                <td><b>${escapeText(u.sucursal)}</b></td>
+            <tr data-row-uda="${escapeText(u.uda)}" style="cursor:pointer">
+                <td><b>${escapeText(u.sucursal)}</b>${u.cr ? ` <small class="tbl-cr-tag">CR ${escapeText(u.cr)}</small>` : ''}</td>
                 <td>${escapeText(DocTools.stateName(u.region))}</td>
                 <td>${escapeText(u.desc)}</td>
                 <td>${escapeText(u.prov || '---')}</td>
+                <td>${u.fIni ? formatShort(u.fIni) : '---'}</td>
                 <td>${u.fFin ? formatShort(u.fFin) : '---'}</td>
                 <td><span class="pill ${docsCount===7?'pill-green':'pill-amber'}">${docsCount}/7 docs</span></td>
-                <td></td>
-                <td></td>
                 <td>$${ventaNet.toLocaleString('es-MX', {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
                 <td><b>$${ventaIva.toLocaleString('es-MX', {minimumFractionDigits:2, maximumFractionDigits:2})}</b></td>
                 <td style="color:var(--red)">$${uG.toLocaleString('es-MX', {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
@@ -318,8 +316,7 @@ function renderCanceladasView() {
         const uG = gastos.filter(g => g.uda === u.uda).reduce((a,b) => a + b.monto, 0);
         gCanc += uG;
         return `
-            <tr onclick="openDrawerByUda('${u.uda}')">
-                <td><b>${u.uda}</b></td>
+            <tr data-row-uda="${escapeText(u.uda)}" style="cursor:pointer">
                 <td><b>${escapeText(u.sucursal)}</b></td>
                 <td>${escapeText(u.cr)}</td>
                 <td>${escapeText(DocTools.stateName(u.region))}</td>
@@ -327,8 +324,8 @@ function renderCanceladasView() {
                 <td>${u.fAsig ? formatShort(u.fAsig) : '---'}</td>
                 <td><span class="pill pill-red">${escapeText(u.estatus)}</span></td>
                 <td style="color:var(--red)">$${uG.toLocaleString('es-MX', {maximumFractionDigits:2})}</td>
-                <td>${u.comentarios || 'Cancelada por gestión interna de BBVA'}</td>
-                <td><button class="btn btn-line" style="padding:3px 8px;font-size:11px" onclick="event.stopPropagation(); reactivarUda('${u.uda}')">Reactivar</button></td>
+                <td>${escapeText(u.comentarios || 'Cancelada por gestión interna de BBVA')}</td>
+                <td><button type="button" class="btn btn-line" style="padding:3px 8px;font-size:11px" data-reactivar-uda="${escapeText(u.uda)}">Reactivar</button></td>
             </tr>
         `;
     }).join('');
@@ -2920,3 +2917,18 @@ function openGuiaImageZoom(src, caption) {
     modal.classList.add('open');
 }
 window.openGuiaImageZoom = openGuiaImageZoom;
+
+document.addEventListener('click', function (e) {
+    const reactBtn = e.target.closest('[data-reactivar-uda]');
+    if (reactBtn) {
+        e.stopPropagation();
+        const rCode = reactBtn.getAttribute('data-reactivar-uda');
+        if (rCode) reactivarUda(rCode);
+        return;
+    }
+    const rowEl = e.target.closest('[data-row-uda]');
+    if (rowEl && !e.target.closest('button, a, input, select')) {
+        const uCode = rowEl.getAttribute('data-row-uda');
+        if (uCode) openDrawerByUda(uCode);
+    }
+});

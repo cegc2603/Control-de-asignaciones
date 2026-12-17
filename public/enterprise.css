@@ -4305,13 +4305,7 @@ body.is-provider-mode #drawer .drawer-feedback {
 }
 
 
-/* v32 — Ocultar columnas de Factura y Fecha de Pago en Completadas */
-#view-completadas .tbl th:nth-child(8),
-#view-completadas .tbl td:nth-child(8),
-#view-completadas .tbl th:nth-child(9),
-#view-completadas .tbl td:nth-child(9) {
-  display: none !important;
-}
+
 
 
 /* v33 — Ajustes limpios tras eliminar estatus/plazos de Pago y Cobranza */
@@ -4335,4 +4329,213 @@ body.is-provider-mode #drawer .drawer-feedback {
   background: linear-gradient(90deg, #64748B 0%, #94A3B8 100%) !important;
   border-color: #475569 !important;
   color: #FFFFFF !important;
+}
+
+
+/* ============================================================================
+   v37 — COMPLETADAS (CON INICIO Y FIN DE OBRA, SIN UDA) Y CANCELADAS (SIN UDA)
+   ============================================================================ */
+body[data-reactivate="false"] [data-reactivar-uda] {
+  display: none !important;
+}
+.tbl-cr-tag {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #1E3A8A;
+  background: #EDF2FA;
+  border: 1px solid #CBD6E6;
+  border-radius: 4px;
+  vertical-align: middle;
+}
+
+@media (max-width: 820px) {
+  /* Completadas en móvil — 11 columnas:
+     1:Sucursal | 2:Región | 3:Trabajo | 4:Proveedor | 5:Inicio de Obra |
+     6:Fin de Obra | 7:Expediente | 8:Venta sin IVA | 9:Venta c/IVA | 10:Gasto Real | 11:Utilidad c/IVA */
+  #view-completadas .tbl td::before,
+  #view-canceladas .tbl td::before {
+    content: none !important;
+  }
+  #view-completadas .tbl td:nth-child(1) {
+    grid-column: 1 / 2 !important;
+    order: 1 !important;
+    display: block !important;
+    font-size: 14px !important;
+    color: var(--navy) !important;
+  }
+  #view-completadas .tbl td:nth-child(2) {
+    grid-column: 2 / 3 !important;
+    order: 2 !important;
+    display: block !important;
+    font-size: 11.5px !important;
+    color: var(--ink-2) !important;
+    text-align: right !important;
+  }
+  #view-completadas .tbl td:nth-child(3) {
+    grid-column: 1 / -1 !important;
+    order: 3 !important;
+    display: block !important;
+    text-align: left !important;
+    color: var(--ink-2) !important;
+    padding: 4px 0 6px !important;
+    border-bottom: 1px solid var(--line-soft) !important;
+  }
+  #view-completadas .tbl td:nth-child(5) {
+    order: 4 !important;
+    display: block !important;
+  }
+  #view-completadas .tbl td:nth-child(5)::before {
+    content: "Inicio de obra" !important;
+    display: block;
+  }
+  #view-completadas .tbl td:nth-child(6) {
+    order: 5 !important;
+    display: block !important;
+    text-align: right !important;
+  }
+  #view-completadas .tbl td:nth-child(6)::before {
+    content: "Fin de obra" !important;
+    display: block;
+  }
+  #view-completadas .tbl td:nth-child(7) {
+    grid-column: 1 / -1 !important;
+    order: 6 !important;
+    display: flex !important;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 2px !important;
+  }
+  #view-completadas .tbl td:nth-child(7)::before {
+    content: "Expediente" !important;
+    display: inline-block;
+    margin: 0;
+  }
+  #view-completadas .tbl td:nth-child(4),
+  #view-completadas .tbl td:nth-child(8) {
+    display: none !important;
+  }
+  #view-completadas .tbl td:nth-child(9) {
+    grid-column: 1 / 2 !important;
+    order: 7 !important;
+    display: block !important;
+    padding-top: 6px !important;
+    border-top: 1px solid var(--line-soft) !important;
+  }
+  #view-completadas .tbl td:nth-child(9)::before {
+    content: "Venta c/IVA" !important;
+    display: block;
+  }
+  #view-completadas .tbl td:nth-child(10) {
+    grid-column: 2 / 3 !important;
+    order: 8 !important;
+    display: block !important;
+    text-align: right !important;
+    padding-top: 6px !important;
+    border-top: 1px solid var(--line-soft) !important;
+  }
+  #view-completadas .tbl td:nth-child(10)::before {
+    content: "Gasto real" !important;
+    display: block;
+  }
+  #view-completadas .tbl td:nth-child(11) {
+    grid-column: 1 / -1 !important;
+    order: 9 !important;
+    display: flex !important;
+    background: var(--sunken) !important;
+    padding: 7px 10px !important;
+    border-radius: 8px;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 14px !important;
+  }
+  #view-completadas .tbl td:nth-child(11)::before {
+    content: "Utilidad c/IVA" !important;
+    display: inline-block;
+    margin: 0;
+    font-size: 11px;
+  }
+
+  /* Canceladas en móvil — 9 columnas:
+     1:Sucursal | 2:CR | 3:Región | 4:Descripción | 5:Llegada | 6:Estatus | 7:Gasto | 8:Motivo | 9:Acción */
+  #view-canceladas .tbl td:nth-child(1) {
+    order: 1 !important;
+    display: block !important;
+    font-size: 14px !important;
+    color: var(--navy) !important;
+  }
+  #view-canceladas .tbl td:nth-child(6) {
+    order: 2 !important;
+    display: block !important;
+    text-align: right !important;
+  }
+  #view-canceladas .tbl td:nth-child(2) {
+    order: 3 !important;
+    display: block !important;
+    font-size: 11.5px !important;
+    color: var(--ink-3) !important;
+  }
+  #view-canceladas .tbl td:nth-child(2)::before {
+    content: "CR " !important;
+    display: inline;
+  }
+  #view-canceladas .tbl td:nth-child(3) {
+    order: 4 !important;
+    display: block !important;
+    font-size: 11.5px !important;
+    text-align: right !important;
+    color: var(--ink-2) !important;
+  }
+  #view-canceladas .tbl td:nth-child(4) {
+    grid-column: 1 / -1 !important;
+    order: 5 !important;
+    display: block !important;
+    text-align: left !important;
+    color: var(--ink-2) !important;
+    padding-top: 4px !important;
+  }
+  #view-canceladas .tbl td:nth-child(8) {
+    grid-column: 1 / -1 !important;
+    order: 6 !important;
+    display: block !important;
+    background: #FFF8F8 !important;
+    padding: 7px 9px !important;
+    border-radius: 6px;
+  }
+  #view-canceladas .tbl td:nth-child(8)::before {
+    content: "Motivo / Comentario" !important;
+    display: block;
+  }
+  #view-canceladas .tbl td:nth-child(5) {
+    grid-column: 1 / 2 !important;
+    order: 7 !important;
+    display: block !important;
+  }
+  #view-canceladas .tbl td:nth-child(5)::before {
+    content: "Llegada" !important;
+    display: block;
+  }
+  #view-canceladas .tbl td:nth-child(7) {
+    grid-column: 2 / 3 !important;
+    order: 8 !important;
+    display: block !important;
+    text-align: right !important;
+  }
+  #view-canceladas .tbl td:nth-child(7)::before {
+    content: "Gasto incurrido" !important;
+    display: block;
+  }
+  #view-canceladas .tbl td:nth-child(9) {
+    grid-column: 1 / -1 !important;
+    order: 9 !important;
+    display: block !important;
+    padding-top: 4px !important;
+  }
+  #view-canceladas .tbl td:nth-child(9) .btn {
+    width: 100%;
+    justify-content: center;
+    min-height: 36px !important;
+  }
 }
