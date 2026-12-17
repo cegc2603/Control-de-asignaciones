@@ -264,7 +264,7 @@
 
     if (listHost) {
       if (!dayList.length) {
-        listHost.innerHTML = '<div class="cal-side-empty">Sin levantamientos en esta fecha.<br><button type="button" class="btn btn-line btn-xs" style="margin-top:8px" onclick="openMantoLevModal(null,\'' + esc(selISO) + '\')"><i class="fa-solid fa-plus"></i> Agendar en este día</button></div>';
+        listHost.innerHTML = '<div class="cal-side-empty">Sin levantamientos en esta fecha.<br><button type="button" class="btn btn-line btn-xs" style="margin-top:8px" data-mlev-add="' + esc(selISO) + '"><i class="fa-solid fa-plus"></i> Agendar en este día</button></div>';
       } else {
         listHost.innerHTML = dayList.map(renderLevCard).join('');
       }
@@ -310,6 +310,12 @@
     root.addEventListener('click', function (e) {
       if (e.target.closest('.cal-maps-btn, .cal-ts-maps')) {
         e.stopPropagation();
+        return;
+      }
+      var addTrig = e.target.closest('[data-mlev-add]');
+      if (addTrig) {
+        e.stopPropagation();
+        window.openMantoLevModal(null, addTrig.getAttribute('data-mlev-add'));
         return;
       }
       var editTrig = e.target.closest('[data-mlev-edit]');
