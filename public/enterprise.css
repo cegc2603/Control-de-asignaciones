@@ -4328,3 +4328,11 @@ body.is-provider-mode #drawer .drawer-feedback {
 .st.s-cobro i {
   background: var(--green) !important;
 }
+
+
+/* v34 — Barra neutra en Gantt para asignaciones En pausa */
+.m-pause {
+  background: linear-gradient(90deg, #64748B 0%, #94A3B8 100%) !important;
+  border-color: #475569 !important;
+  color: #FFFFFF !important;
+}

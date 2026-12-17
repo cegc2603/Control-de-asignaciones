@@ -215,6 +215,10 @@
     return ['Cancelado', 'Cancelada', 'Desestimado', 'Desestimada'].indexOf(u.estatus) > -1;
   }
 
+  function isPaused(u) {
+    return ['En pausa', 'Pausado'].indexOf(u.estatus) > -1;
+  }
+
   function isCompleted(u) {
     return ['Completado', 'Completada', 'Por cobrar', 'Pagada'].indexOf(u.estatus) > -1;
   }
@@ -236,7 +240,7 @@
 
     udas.forEach(function (u, idx) {
       if (!canSeeUda(u)) return;
-      if (isCancelled(u)) return;
+      if (isCancelled(u) || isPaused(u)) return;
 
       var regionName = stateOf(u);
       if (filterRegion && filterRegion !== 'ALL' && regionName !== filterRegion) return;
@@ -453,7 +457,7 @@
     var mStart = monthPrefix + '-01';
     var mEnd = monthPrefix + '-31';
     udas.forEach(function (u) {
-      if (!canSeeUda(u) || isCancelled(u)) return;
+      if (!canSeeUda(u) || isCancelled(u) || isPaused(u)) return;
       if (filterRegion && filterRegion !== 'ALL' && stateOf(u) !== filterRegion) return;
       if (filterEncargado && filterEncargado !== 'ALL' && (u.encargado || '').trim() !== filterEncargado) return;
       if (u.estatus === 'En obra' || u.estatus === 'En cierre') {
@@ -601,7 +605,7 @@
 
     // Calcular también qué obras están "En obra" durante cada día para mostrar cintilla sutil de ocupación
     var activeSpans = udas.filter(function (u) {
-      return canSeeUda(u) && !isCancelled(u) && u.fIni && (u.fFin || u.fLim || u.estatus === 'En obra');
+      return canSeeUda(u) && !isCancelled(u) && !isPaused(u) && !isCompleted(u) && u.fIni && (u.fFin || u.fLim || u.estatus === 'En obra');
     }).map(function (u) {
       return {
         start: u.fIni,
@@ -724,7 +728,7 @@
 
     // También listar obras que están en plena ejecución ese día aunque su inicio/fin sea otro día
     var runningToday = udas.filter(function (u) {
-      if (!canSeeUda(u) || isCancelled(u) || !u.fIni) return false;
+      if (!canSeeUda(u) || isCancelled(u) || isPaused(u) || isCompleted(u) || !u.fIni) return false;
       var end = u.fFin || u.fLim || formatDateISO(TODAY);
       return selISO >= u.fIni && selISO <= end && !dayList.some(function (e) { return e.uda === u.uda; });
     });

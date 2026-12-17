@@ -875,6 +875,7 @@ function computePhases(u) {
     const slaPay = u.slaPay === 0 ? 0 : u.slaPay || 120;
 
     const cancelled = ESTATUS_CANCEL.includes(u.estatus);
+    const paused = u.estatus === 'En pausa' || u.estatus === 'Pausado';
     const done = ESTATUS_DONE.includes(u.estatus);
 
     const dAsig = parseDate(u.fAsig) || TODAY;
@@ -887,9 +888,9 @@ function computePhases(u) {
     const dPago = parseDate(u.fPago);
 
     const schedMeta = getUdaScheduleMeta(u);
-    const waitingReagenda = !dCert && !u.fVisitaCert && !!schedMeta.certReagenda && !cancelled && !done;
+    const waitingReagenda = !dCert && !u.fVisitaCert && !!schedMeta.certReagenda && !cancelled && !paused && !done;
     const dCertLimit = slaCert ? addDays(dAsig, slaCert) : null;
-    const certOverdue = !waitingReagenda && !!dCertLimit && !dCert && TODAY > dCertLimit && !cancelled && !done;
+    const certOverdue = !waitingReagenda && !!dCertLimit && !dCert && TODAY > dCertLimit && !cancelled && !paused && !done;
     const certEnd = dCert || (dCertLimit ? ((certOverdue || waitingReagenda) ? maxDate(dCertLimit, TODAY) : dCertLimit) : maxDate(dAsig,TODAY));
 
     const phases = [];
@@ -937,7 +938,7 @@ function computePhases(u) {
     let execOverdue = false;
     if (dIni) {
         const limit = slaExec ? dLim || addDays(dIni, slaExec) : null;
-        execOverdue = !!limit && !dFin && TODAY > limit && !cancelled && !done;
+        execOverdue = !!limit && !dFin && TODAY > limit && !cancelled && !paused && !done;
         execEnd = dFin || (limit ? (execOverdue ? TODAY : limit) : maxDate(dIni,TODAY));
         phases.push({
             name: slaExec ? `Obra · ${slaExec} d` : 'Obra · sin plazo definido',
@@ -955,7 +956,7 @@ function computePhases(u) {
     let closeEnd = null;
     if (closeStart) {
         closeEnd = slaClose ? addDays(closeStart, slaClose) : maxDate(closeStart,TODAY);
-        const closeOverdue = !!slaClose && !closeComplete && !done && TODAY > closeEnd;
+        const closeOverdue = !!slaClose && !closeComplete && !paused && !done && TODAY > closeEnd;
         phases.push({
             name: slaClose ? `Cierre administrativo · ${slaClose} d` : 'Cierre administrativo · sin plazo definido',
             start: closeStart, end: closeEnd,
@@ -998,7 +999,7 @@ function computePhases(u) {
 
     // Nota corta de "qué sigue"
     let note = '', tone = '';
-    if (cancelled) {
+    if (cancelled || paused) {
         note = '';
     } else if (done) {
         note = (!slaPay && (dFact || dPago || u.slaPay === 0)) ? 'Pago sin plazo definido' : 'Cierre enviado';
@@ -2009,6 +2010,7 @@ function renderAll() {
         let mainBar = 'm-work';
         if (ESTATUS_DONE.includes(u.estatus)) mainBar = 'm-done';
         else if (isDim) mainBar = 'm-cancel';
+        else if (u.estatus === 'En pausa' || u.estatus === 'Pausado') mainBar = 'm-pause';
         else if (info.isLate) mainBar = 'm-late';
         else if (u.estatus === 'Por certificar') mainBar = 'm-cert';
 
