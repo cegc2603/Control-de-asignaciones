@@ -168,6 +168,7 @@
   function collectAllEvents(filterRegion, filterEncargado) {
     var events = [];
     var todayISO = formatDateISO(TODAY);
+    var isAdminViewer = typeof currentAccount !== 'undefined' && currentAccount && currentAccount.role === 'admin';
     var globalCert = parseInt((el('globalSlaCert') || {}).value, 10) || 7;
     var globalExec = parseInt((el('globalSlaExec') || {}).value, 10) || 15;
 
@@ -249,6 +250,20 @@
       }
       if (u.fCert) {
         pushEv(u.fCert, 'CERT', 'Cert. enviada', 'Certificación enviada · ' + u.sucursal, u.desc, false);
+      } else if (isAdminViewer && u.fVisitaCert && !done && !waitingReagenda) {
+        var dVis = parseDate(u.fVisitaCert);
+        if (dVis) {
+          var limCertVisISO = formatDateISO(addDays(dVis, 2));
+          var certVisLate = limCertVisISO < todayISO;
+          pushEv(
+            limCertVisISO,
+            'LIMITE',
+            certVisLate ? 'Cert. vencida' : 'Entregar cert.',
+            (certVisLate ? 'Certificación vencida · ' : 'Entregar certificación · ') + u.sucursal,
+            'Plazo de 2 días tras visita realizada (' + formatShort(u.fVisitaCert) + ')',
+            certVisLate || limCertVisISO === todayISO
+          );
+        }
       } else if (u.fAsig && !done && !waitingReagenda) {
         var slaCert = u.slaCert === 0 ? 0 : (u.slaCert || globalCert);
         if (slaCert > 0) {
@@ -291,20 +306,20 @@
       }
       if (u.fFin) {
         pushEv(u.fFin, 'OBRA', 'Fin obra', 'Obra terminada · ' + u.sucursal, u.desc, false);
-        // Si aún faltan documentos de cierre y tiene plazo de cierre
+        // Recordatorio de entrega de cierre (10 días naturales tras fin de obra) — exclusivo para el administrador
         var closeComplete = !!(u.ppt && u.actaEnt && u.caratula);
-        var slaClose = u.slaClose === 0 ? 0 : (u.slaClose || 7);
-        if (!closeComplete && !done && slaClose > 0) {
+        var closeDays = (u.slaClose === 0) ? 0 : 10;
+        if (isAdminViewer && !closeComplete && !done && closeDays > 0) {
           var dFin = parseDate(u.fFin);
           if (dFin) {
-            var limCloseISO = formatDateISO(addDays(dFin, slaClose));
+            var limCloseISO = formatDateISO(addDays(dFin, closeDays));
             var closeLate = limCloseISO < todayISO;
             pushEv(
               limCloseISO,
               'LIMITE',
-              closeLate ? 'Cierre vencido' : 'Límite cierre',
+              closeLate ? 'Cierre vencido' : 'Entregar cierre',
               'Entrega expediente cierre · ' + u.sucursal,
-              '7 días naturales tras fin de obra (PPT, Carátula, Actas)',
+              '10 días naturales tras fin de obra (PPT, Carátula, Actas)',
               closeLate || limCloseISO === todayISO
             );
           }
