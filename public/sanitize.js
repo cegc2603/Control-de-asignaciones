@@ -5,7 +5,7 @@ DOMPurify.addHook('uponSanitizeAttribute',(_node,attr)=>{
  if(/^on/i.test(attr.attrName))attr.keepAttr=(['onclick','onmousedown'].includes(attr.attrName)&&safeHandler.test(attr.attrValue))||(['onchange','oninput'].includes(attr.attrName)&&/^drawerVisitas\[\d+\]\.[fhn]=this\.value$/.test(attr.attrValue));
 });
 const inner=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML');
-const purifyOptions={ADD_ATTR:['onclick','onmousedown','onchange','oninput'],FORBID_TAGS:['svg','math','style','iframe','form'],FORBID_ATTR:['srcdoc']};
+const purifyOptions={ADD_ATTR:['onclick','onmousedown','onchange','oninput','target'],FORBID_TAGS:['svg','math','style','iframe','form'],FORBID_ATTR:['srcdoc']};
 Object.defineProperty(Element.prototype,'innerHTML',{...inner,set(value){
  const tag=this.tagName.toLowerCase();
  if(['tbody','thead','tfoot','tr'].includes(tag)){

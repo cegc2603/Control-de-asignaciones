@@ -161,7 +161,7 @@ function switchMainView(view) {
     else if (view === 'canceladas') renderCanceladasView();
     else if (view === 'gastos') renderGastosView();
     else if (view === 'proyecciones') renderProyeccionesView();
-    else if (view === 'manto' && typeof initMantoView === 'function') initMantoView();
+    else if (view === 'manto') { if (typeof initMantoView === 'function') initMantoView(); if (typeof loadMantoLevantamientos === 'function') loadMantoLevantamientos(); }
 }
 
 let compSubFilter = 'ALL'; // 'ALL' | 'COBRO' | 'PAGADA'
@@ -2807,7 +2807,7 @@ function closeSettings() { document.getElementById('settingsModal').classList.re
 document.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
         const modal=[...document.querySelectorAll('.modal.open')].at(-1);
-        if(modal){const close={settingsModal:closeSettings,newModal:closeNewUdaModal,gastoModal:closeGastoModal,changePassModal:closeChangePassModal,proposalModal:closeProposalModal,evLightboxModal:typeof closeEvidenciaLightbox==="function"?closeEvidenciaLightbox:null}[modal.id];close?.();return;}
+        if(modal){const close={settingsModal:closeSettings,newModal:closeNewUdaModal,gastoModal:closeGastoModal,changePassModal:closeChangePassModal,proposalModal:closeProposalModal,evLightboxModal:typeof closeEvidenciaLightbox==="function"?closeEvidenciaLightbox:null,mantoLevModal:typeof closeMantoLevModal==="function"?closeMantoLevModal:null}[modal.id];close?.();return;}
         closeDrawer();
     }
 });

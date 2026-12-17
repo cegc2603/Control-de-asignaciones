@@ -34,7 +34,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/app.css?v=20261216f">
-<link rel="stylesheet" href="/enterprise.css?v=20261217c">
+<link rel="stylesheet" href="/enterprise.css?v=20261217d">
 <meta name="robots" content="noindex,nofollow">
 </head>
 <body>
@@ -913,9 +913,21 @@
   </div>
 
 
-  <!-- VISTA MANTO — GENERADOR DE REPORTES DE MANTENIMIENTO PREVENTIVO (IT'S MAID) -->
+  <!-- VISTA MANTO — REPORTES PREVENTIVOS + CALENDARIO DE LEVANTAMIENTOS -->
   <div id="view-manto" class="view-pane hidden">
     <div class="page-wrap manto-wrap">
+      <div class="manto-subnav-bar" role="tablist" aria-label="Secciones de Manto">
+        <div class="seg">
+          <button type="button" id="btn-manto-sub-rep" class="on" onclick="switchMantoSubView('reportes')">
+            <i class="fa-solid fa-wrench"></i> Reportes Preventivos
+          </button>
+          <button type="button" id="btn-manto-sub-cal" onclick="switchMantoSubView('calendario')">
+            <i class="fa-solid fa-calendar-days"></i> Calendario Levantamientos <b class="manto-sub-cnt" id="manto-cal-tab-cnt">0</b>
+          </button>
+        </div>
+      </div>
+
+      <div id="manto-subview-reportes">
       <div class="manto-hero-card">
         <div class="manto-hero-top">
           <div class="manto-brand-head">
@@ -1026,6 +1038,76 @@
         </div>
         <div id="manto-equipos-list" class="manto-equipos-list"></div>
       </section>
+      </div><!-- /manto-subview-reportes -->
+
+      <!-- SUBVISTA: CALENDARIO DE LEVANTAMIENTOS MANTO -->
+      <div id="manto-subview-calendario" class="mcal-wrap hidden" data-cal-mode="grid">
+        <div class="cal-top-card">
+          <div class="cal-top-bar">
+            <div class="cal-month-nav">
+              <button type="button" class="btn btn-line cal-nav-btn" onclick="mcalShiftMonth(-1)" aria-label="Mes anterior"><i class="fa-solid fa-chevron-left"></i></button>
+              <h2 id="mcal-month-title">Diciembre 2026</h2>
+              <button type="button" class="btn btn-line cal-nav-btn" onclick="mcalShiftMonth(1)" aria-label="Mes siguiente"><i class="fa-solid fa-chevron-right"></i></button>
+              <div class="cal-quick-btns">
+                <button type="button" class="btn btn-line cal-today-btn" onclick="mcalGoToday()">Hoy</button>
+                <button type="button" class="btn btn-line cal-today-btn" onclick="mcalGoTomorrow()">Mañana</button>
+              </div>
+            </div>
+
+            <div class="cal-controls">
+              <div class="kpi-strip cal-kpis" id="mcal-kpis"></div>
+              <div class="seg" role="group" aria-label="Modo de visualización del calendario de Manto">
+                <button type="button" id="mcal-mode-grid" class="on" onclick="mcalSetViewMode('grid')">Mes</button>
+                <button type="button" id="mcal-mode-agenda" onclick="mcalSetViewMode('agenda')">Agenda</button>
+              </div>
+              <button type="button" class="btn btn-aqua" onclick="openMantoLevModal()">
+                <i class="fa-solid fa-plus"></i> Agendar levantamiento
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="mcal-today-strip" class="cal-today-strip hidden" aria-label="Levantamientos próximos hoy y mañana"></div>
+
+        <div class="cal-workspace">
+          <section class="page-card cal-board-card">
+            <div id="mcal-grid-wrap" class="cal-grid-wrap">
+              <div class="cal-weekdays" aria-hidden="true">
+                <div><span class="wd-full">Lunes</span><span class="wd-short">L</span></div>
+                <div><span class="wd-full">Martes</span><span class="wd-short">M</span></div>
+                <div><span class="wd-full">Miércoles</span><span class="wd-short">M</span></div>
+                <div><span class="wd-full">Jueves</span><span class="wd-short">J</span></div>
+                <div><span class="wd-full">Viernes</span><span class="wd-short">V</span></div>
+                <div class="wknd"><span class="wd-full">Sábado</span><span class="wd-short">S</span></div>
+                <div class="wknd"><span class="wd-full">Domingo</span><span class="wd-short">D</span></div>
+              </div>
+              <div id="mcal-days-grid" class="cal-days-grid"></div>
+            </div>
+
+            <div id="mcal-agenda-wrap" class="cal-agenda-wrap hidden">
+              <div id="mcal-agenda-list" class="cal-agenda-list"></div>
+            </div>
+          </section>
+
+          <aside class="page-card cal-side-card" aria-label="Levantamientos del día seleccionado y próximos">
+            <div class="cal-side-head">
+              <div>
+                <span class="cal-side-kicker">Levantamientos del día</span>
+                <h3 id="mcal-selected-date-label">Hoy</h3>
+              </div>
+              <span class="pill pill-blue" id="mcal-selected-count">0 levantamientos</span>
+            </div>
+            <div id="mcal-day-detail-list" class="cal-day-detail-list"></div>
+
+            <div class="cal-upcoming-box">
+              <div class="cal-upcoming-head">
+                <h4>Próximos 14 días</h4>
+              </div>
+              <div id="mcal-upcoming-list" class="cal-upcoming-list"></div>
+            </div>
+          </aside>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -2023,6 +2105,50 @@
   </div>
 </div>
 
+<div id="mantoLevModal" class="modal" aria-label="Agendar levantamiento Manto" onclick="if(event.target===this)closeMantoLevModal()">
+  <div class="modal-card" style="max-width:520px">
+    <div class="modal-head">
+      <h3 id="mlev-modal-title">Agendar levantamiento</h3>
+      <button type="button" class="x" onclick="closeMantoLevModal()" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="mf">
+      <label for="mlev-cliente">Cliente *</label>
+      <input type="text" id="mlev-cliente" maxlength="180" placeholder="Ej. Restaurante La Costa / Plaza Río" autocomplete="off">
+    </div>
+    <div class="g2">
+      <div class="mf">
+        <label for="mlev-fecha">Fecha *</label>
+        <input type="date" id="mlev-fecha">
+      </div>
+      <div class="mf">
+        <label for="mlev-hora">Hora</label>
+        <input type="time" id="mlev-hora">
+      </div>
+    </div>
+    <div class="mf">
+      <div class="dir-label-row">
+        <label for="mlev-direccion">Dirección</label>
+        <a id="btn-mlev-maps" href="#" target="_blank" rel="noopener noreferrer" class="dir-maps-link is-disabled" onclick="if(this.classList.contains('is-disabled')){event.preventDefault();return false;}">
+          <i class="fa-solid fa-location-dot"></i> Abrir en Maps
+        </a>
+      </div>
+      <input type="text" id="mlev-direccion" maxlength="600" placeholder="Pega la dirección de Google Maps" oninput="syncMantoLevMapsBtn()">
+    </div>
+    <div class="mf">
+      <label for="mlev-desc">Descripción de lo que se hará</label>
+      <textarea id="mlev-desc" rows="3" maxlength="1500" placeholder="Ej. Levantamiento para cotizar mantenimiento preventivo de equipos de cocina y refrigeración…"></textarea>
+    </div>
+    <p id="mlev-status" class="hint" role="status"></p>
+    <div class="modal-foot" style="justify-content:space-between">
+      <button type="button" id="btn-mlev-delete" class="btn btn-text-danger hidden" onclick="deleteMantoLev()">Eliminar</button>
+      <div class="row-btns" style="margin:0;margin-left:auto">
+        <button type="button" class="btn btn-line" onclick="closeMantoLevModal()">Cancelar</button>
+        <button type="button" id="btn-mlev-save" class="btn btn-primary" onclick="saveMantoLev()">Guardar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div id="evLightboxModal" class="modal" aria-label="Vista ampliada de evidencia" onclick="if(event.target===this)closeEvidenciaLightbox()">
   <div class="modal-card ev-lb-card">
     <div class="modal-head">
@@ -2056,8 +2182,8 @@
 </div>
 </div>
 <script src="/vendor/purify.min.js" defer></script>
-<script src="/sanitize.js?v=20261216i" defer></script>
-<script src="/app.js?v=20261217a" defer></script>
+<script src="/sanitize.js?v=20261217d" defer></script>
+<script src="/app.js?v=20261217d" defer></script>
 <script src="/cloud.js?v=20261216f" defer></script>
 <script src="/permissions-ui.js?v=20261217c" defer></script>
 <script src="/documents.js" defer></script>
@@ -2070,6 +2196,7 @@
 <script src="/mini-zip.js?v=20261215f" defer></script>
 <script src="/fotos-ia.js?v=20261215r" defer></script>
 <script src="/manto.js?v=20261216f" defer></script>
+<script src="/manto-calendario.js?v=20261217d" defer></script>
 <script src="/evidencias.js?v=20261217b" defer></script>
 <script src="/enterprise-ui.js?v=20261217a" defer></script>
 </body>

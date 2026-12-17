@@ -400,6 +400,8 @@ async function handleMantoConsolidate(req, res, session) {
 // SEGURIDAD EN SERVIDOR PARA CUENTAS DE PROVEEDOR + PUENTE GOOGLE DRIVE FOTOS
 // ============================================================================
 const SYS_CONFIG_CODE = '__SYS_CONFIG__';
+const MANTO_CAL_CODE = '__MANTO_CAL__';
+const INTERNAL_CODES = new Set([SYS_CONFIG_CODE, MANTO_CAL_CODE]);
 
 export function normalizeProviderKey(str) {
  return String(str || '')
@@ -411,7 +413,7 @@ export function normalizeProviderKey(str) {
 }
 
 export function udaMatchesProvider(u, providerName) {
- if (!u || u.uda === SYS_CONFIG_CODE) return false;
+ if (!u || INTERNAL_CODES.has(u.uda)) return false;
  const target = normalizeProviderKey(providerName);
  if (!target) return false;
  const raw = normalizeProviderKey(u.prov || '');
@@ -652,7 +654,7 @@ function enrichAccountInfo(account, config) {
 
 export function stripAndFilterStateData(rawData, account, config) {
  if (!rawData || !Array.isArray(rawData.udas)) return rawData;
- const cleanUdas = rawData.udas.filter(u => u && u.uda !== SYS_CONFIG_CODE);
+ const cleanUdas = rawData.udas.filter(u => u && !INTERNAL_CODES.has(u.uda));
  const uname = String(account?.username || '').toLowerCase().trim();
  const provName = (account?.role !== 'admin' && uname && config?.providerUsers?.[uname]) ? config.providerUsers[uname] : '';
  if (provName) {
@@ -758,7 +760,7 @@ async function handleProviderPhotos(req, res, session, mode) {
 
  const body = req.body || {};
  const udaCode = String(body.uda || '').trim();
- if (!udaCode || udaCode === SYS_CONFIG_CODE) {
+ if (!udaCode || INTERNAL_CODES.has(udaCode)) {
   return res.status(400).json({ error: 'Código de asignación inválido.' });
  }
 
@@ -854,6 +856,132 @@ async function handleProviderPhotos(req, res, session, mode) {
  }
 }
 
+
+function parseMantoCalFromUdas(udasArr) {
+ if (!Array.isArray(udasArr)) return { items: [], row: null };
+ const row = udasArr.find(u => u && u.uda === MANTO_CAL_CODE) || null;
+ if (!row || !row.comentarios) return { items: [], row };
+ try {
+  const parsed = JSON.parse(row.comentarios);
+  const items = Array.isArray(parsed?.items) ? parsed.items : (Array.isArray(parsed) ? parsed : []);
+  return { items, row };
+ } catch {
+  return { items: [], row };
+ }
+}
+
+function buildMantoCalRow(items) {
+ return {
+  uda: MANTO_CAL_CODE,
+  sucursal: 'MANTO CALENDARIO',
+  cr: 'MNT',
+  region: 'Baja California',
+  desc: 'Agenda de levantamientos Manto',
+  estatus: 'En pausa',
+  tipo: 'General',
+  fichero: 'Preventivo',
+  prov: '',
+  encargado: '',
+  fAsig: '2026-01-01',
+  fCert: '',
+  fCot: '',
+  fIni: '',
+  fLim: '',
+  fFin: '',
+  fFact: '',
+  fPago: '',
+  folio: '',
+  alcancesPend: false,
+  slaCert: 0,
+  slaExec: 0,
+  slaClose: 0,
+  slaPay: 0,
+  accesos: false,
+  cert: false,
+  caratula: false,
+  actaIni: false,
+  actaEnt: false,
+  ppt: false,
+  vobo: false,
+  costo: 0,
+  venta: 0,
+  montoAprobado: false,
+  comentarios: JSON.stringify({ items }),
+  visitas: []
+ };
+}
+
+async function handleMantoLevantamientos(req, res, session) {
+ const ctx = await fetchSessionAndSysConfig(session);
+ if (!ctx.ok) return res.status(ctx.status).json({ error: ctx.error });
+ const account = enrichAccountInfo(ctx.account, ctx.config);
+ if (account.isProvider) {
+  return res.status(403).json({ error: 'Módulo no habilitado para cuentas de proveedor.' });
+ }
+
+ const { items, row } = parseMantoCalFromUdas(ctx.stateData?.udas || []);
+ const body = req.body || {};
+ const subAction = String(body.subAction || 'list');
+
+ if (subAction === 'list') {
+  return res.status(200).json({ ok: true, items });
+ }
+
+ let nextItems = [...items];
+ if (subAction === 'upsert') {
+  const raw = body.item || {};
+  const cliente = String(raw.cliente || '').trim().slice(0, 180);
+  const fecha = String(raw.fecha || '').trim();
+  const hora = String(raw.hora || '').trim();
+  const direccion = String(raw.direccion || '').trim().slice(0, 600);
+  const descripcion = String(raw.descripcion || '').trim().slice(0, 1500);
+  if (!cliente) return res.status(400).json({ error: 'Escribe el nombre del cliente.' });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return res.status(400).json({ error: 'Selecciona una fecha válida.' });
+  if (hora && !/^\d{2}:\d{2}$/.test(hora)) return res.status(400).json({ error: 'Hora inválida.' });
+
+  const id = String(raw.id || '').trim() || ('ml_' + crypto.randomUUID().slice(0, 12));
+  const nowIso = new Date().toISOString();
+  const entry = {
+   id,
+   cliente,
+   fecha,
+   hora,
+   direccion,
+   descripcion,
+   updatedBy: account.username,
+   updatedAt: nowIso
+  };
+  const idx = nextItems.findIndex(x => x && x.id === id);
+  if (idx >= 0) nextItems[idx] = { ...nextItems[idx], ...entry };
+  else nextItems.push(entry);
+ } else if (subAction === 'delete') {
+  const delId = String(body.id || '').trim();
+  if (!delId) return res.status(400).json({ error: 'Falta el identificador del levantamiento.' });
+  nextItems = nextItems.filter(x => x && x.id !== delId);
+ } else {
+  return res.status(400).json({ error: 'Operación no válida.' });
+ }
+
+ nextItems.sort((a, b) => (a.fecha || '').localeCompare(b.fecha || '') || (a.hora || '99:99').localeCompare(b.hora || '99:99'));
+ const afterRow = buildMantoCalRow(nextItems);
+ const patchRes = await callEdge('patch', {
+  requestId: crypto.randomUUID(),
+  changes: [{
+   kind: 'udas',
+   id: MANTO_CAL_CODE,
+   before: row || null,
+   after: afterRow
+  }]
+ }, session, 20000);
+
+ if (!patchRes.ok || patchRes.data?.error) {
+  return res.status(patchRes.status || 400).json({
+   error: patchRes.data?.error || 'No se pudo guardar el levantamiento en el servidor.'
+  });
+ }
+ return res.status(200).json({ ok: true, items: nextItems });
+}
+
 export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
  res.setHeader('X-Content-Type-Options','nosniff');
@@ -866,6 +994,7 @@ export default async function handler(req,res){
  if(action==='admin-drive-config')return handleAdminDriveConfig(req,res,session);
  if(action==='provider-photos-list')return handleProviderPhotos(req,res,session,'list');
  if(action==='provider-photo-upload')return handleProviderPhotos(req,res,session,'upload');
+ if(action==='manto-levantamientos')return handleMantoLevantamientos(req,res,session);
 
  // Bloquear IA a cuentas de proveedor verificando su perfil primero
  if(['classify-photos','manto-classify','manto-consolidate'].includes(action)){
@@ -905,15 +1034,17 @@ export default async function handler(req,res){
 
    // Evitar que nadie edite o elimine __SYS_CONFIG__ directamente por patch
    if(action==='patch'&&Array.isArray(outgoingPayload.changes)){
-    if(outgoingPayload.changes.some(c=>c&&c.id===SYS_CONFIG_CODE)){
+    if(outgoingPayload.changes.some(c=>c&&INTERNAL_CODES.has(c.id))){
      return res.status(403).json({error:'Registro interno protegido.'});
     }
    }
 
-   // Preservar __SYS_CONFIG__ en importaciones o guardados completos del administrador
-   if((action==='save'||action==='import')&&preCtx.sysRow&&outgoingPayload.data&&Array.isArray(outgoingPayload.data.udas)){
-    const withoutSys=outgoingPayload.data.udas.filter(u=>u&&u.uda!==SYS_CONFIG_CODE);
-    outgoingPayload={...outgoingPayload,data:{...outgoingPayload.data,udas:[...withoutSys,preCtx.sysRow]}};
+   // Preservar registros internos (__SYS_CONFIG__ y __MANTO_CAL__) en importaciones o guardados completos
+   if((action==='save'||action==='import')&&outgoingPayload.data&&Array.isArray(outgoingPayload.data.udas)){
+    const mantoRow=(preCtx.stateData?.udas||[]).find(u=>u&&u.uda===MANTO_CAL_CODE)||null;
+    const withoutInternal=outgoingPayload.data.udas.filter(u=>u&&!INTERNAL_CODES.has(u.uda));
+    const keep=[preCtx.sysRow,mantoRow].filter(Boolean);
+    outgoingPayload={...outgoingPayload,data:{...outgoingPayload.data,udas:[...withoutInternal,...keep]}};
    }
 
    // En creación o edición de permisos de usuario: si es Proveedor, forzar permisos mínimos de BD
@@ -1006,15 +1137,15 @@ export default async function handler(req,res){
    data.data=stripAndFilterStateData(data.data,data.account||preCtx?.account,activeConfig);
   }
   if(action==='export'&&data.data&&Array.isArray(data.data.udas)){
-   data.data.udas=data.data.udas.filter(u=>u&&u.uda!==SYS_CONFIG_CODE);
+   data.data.udas=data.data.udas.filter(u=>u&&!INTERNAL_CODES.has(u.uda));
   }
   if(action==='history'&&Array.isArray(data.entries)){
    data.entries=data.entries
-    .map(e=>({...e,records:(e.records||[]).filter(r=>r.id!==SYS_CONFIG_CODE)}))
+    .map(e=>({...e,records:(e.records||[]).filter(r=>!INTERNAL_CODES.has(r.id))}))
     .filter(e=>e.records.length>0||e.count===0);
   }
   if(action==='history-detail'&&Array.isArray(data.changes)){
-   data.changes=data.changes.filter(c=>c.id!==SYS_CONFIG_CODE);
+   data.changes=data.changes.filter(c=>!INTERNAL_CODES.has(c.id));
   }
   if(data.account){
    data.account=enrichAccountInfo(data.account,activeConfig);

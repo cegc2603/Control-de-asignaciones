@@ -3999,3 +3999,80 @@ body.is-provider-mode #drawer .drawer-feedback {
   color: #166534;
   border: 1px solid #86EFAC;
 }
+
+
+/* ============================================================================
+   v22 — SUBNAVEGACIÓN DE MANTO + CALENDARIO DE LEVANTAMIENTOS
+   ============================================================================ */
+.manto-subnav-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin-bottom: 12px;
+}
+.manto-subnav-bar .seg {
+  height: 36px !important;
+}
+.manto-subnav-bar .seg button {
+  height: 28px !important;
+  gap: 6px;
+}
+.manto-sub-cnt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: rgba(29, 78, 216, 0.14);
+  color: #1E3A8A;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+.manto-subnav-bar .seg button.on .manto-sub-cnt {
+  background: rgba(255, 255, 255, 0.22);
+  color: #FFFFFF;
+}
+
+.mcal-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.mcal-wrap[data-cal-mode="agenda"] #mcal-grid-wrap,
+.mcal-wrap[data-cal-mode="grid"] #mcal-agenda-wrap {
+  display: none !important;
+}
+.mcal-wrap .ev-visit {
+  background: #EEF2FF !important;
+  color: #3730A3 !important;
+  border-left: 3px solid #4F46E5 !important;
+}
+
+@media (max-width: 820px) {
+  .manto-subnav-bar .seg {
+    width: 100%;
+    display: flex !important;
+  }
+  .mcal-wrap .cal-controls {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    width: 100% !important;
+  }
+  .mcal-wrap .cal-controls .seg {
+    flex: 1 1 140px;
+  }
+  .mcal-wrap .cal-controls .btn-aqua {
+    flex: 1 1 160px;
+    height: 38px !important;
+    justify-content: center;
+  }
+  .mcal-wrap .cal-kpis {
+    width: 100%;
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 5px !important;
+  }
+}
