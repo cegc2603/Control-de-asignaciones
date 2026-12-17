@@ -1,0 +1,2203 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Control de asignaciones</title>
+<meta name="description" content="Panel de ITS MAID para dar seguimiento a asignaciones, visitas, obras y gastos. Acceso para usuarios autorizados.">
+<link rel="canonical" href="https://controldeasignaciones.vercel.app/">
+<link rel="icon" type="image/png" sizes="64x64" href="/brand/favicon-64.png?v=20261216q">
+<link rel="icon" type="image/png" sizes="192x192" href="/brand/app-icon-192.png?v=20261216q">
+<link rel="apple-touch-icon" sizes="180x180" href="/brand/apple-touch-icon.png?v=20261216q">
+<link rel="manifest" href="/manifest.json?v=20261216q">
+<meta name="theme-color" content="#0A2246">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Asignaciones">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_MX">
+<meta property="og:site_name" content="ITS MAID">
+<meta property="og:title" content="Control de asignaciones">
+<meta property="og:description" content="Asignaciones, visitas, obras y gastos en un solo panel. Acceso para usuarios autorizados.">
+<meta property="og:url" content="https://controldeasignaciones.vercel.app/">
+<meta property="og:image" content="https://controldeasignaciones.vercel.app/brand/its-maid-logo.png">
+<meta property="og:image:secure_url" content="https://controldeasignaciones.vercel.app/brand/its-maid-logo.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="633">
+<meta property="og:image:alt" content="Logo de ITS MAID">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Control de asignaciones">
+<meta name="twitter:description" content="Asignaciones, visitas, obras y gastos en un solo panel.">
+<meta name="twitter:image" content="https://controldeasignaciones.vercel.app/brand/its-maid-logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css?v=20261216f">
+<link rel="stylesheet" href="/enterprise.css?v=20261217e">
+<meta name="robots" content="noindex,nofollow">
+</head>
+<body>
+
+<!-- ============ ACCESO ============ -->
+<div id="session-loading" class="session-loading" role="status" aria-live="polite"><div class="sl-brand-card"><img src="/brand/app-icon-192.png?v=20261216q" alt="ITS MAID" class="sl-logo"></div><strong>Control de asignaciones</strong><p id="session-loading-message">Comprobando tu sesión…</p><button id="session-retry" class="btn btn-line hidden" type="button" onclick="location.reload()">Reintentar</button></div>
+<div id="login" class="login hidden">
+  <div class="login-art">
+    <div class="login-brand-top">
+      <div class="tag">ITS MAID · BBVA Contrato 3026000133</div>
+      <h1>Control Operativo</h1>
+      <p>Plataforma empresarial de seguimiento de obra, cronograma maestro, cobranza y reportes técnicos.</p>
+    </div>
+    <div class="login-preview-card" aria-hidden="true">
+      <div class="lpc-head">
+        <span class="lpc-dots"><i></i><i></i><i></i></span>
+        <span class="lpc-title">Cronograma Maestro · Vista Ejecutiva</span>
+      </div>
+      <div class="art-bars">
+        <i style="top:8px;left:0;width:24%;background:#C98A2C"></i>
+        <i style="top:34px;left:18%;width:32%;background:#64748B"></i>
+        <i style="top:60px;left:42%;width:28%;background:#2563EB"></i>
+        <i style="top:86px;left:62%;width:16%;background:#0F766E"></i>
+        <i style="top:112px;left:72%;width:26%;background:repeating-linear-gradient(135deg,#15803D 0 5px,#22C55E 5px 10px);opacity:.78"></i>
+      </div>
+    </div>
+  </div>
+  <form class="login-form" onsubmit="return doLogin(event)" autocomplete="on">
+    <div class="lf-brand-head">
+      <img src="/brand/its-maid-logo.png" alt="ITS MAID" class="lf-brand-logo">
+      <span>Control Operativo · BBVA</span>
+    </div>
+    <h2>Iniciar sesión</h2>
+    <div class="lf">
+      <label for="loginUser">Usuario</label>
+      <input id="loginUser" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+    </div>
+    <div class="lf">
+      <label for="loginPass">Contraseña</label>
+      <div class="pw">
+        <input id="loginPass" type="password" autocomplete="current-password" required>
+        <button type="button" class="eye" onclick="togglePass()" id="eyeBtn">Mostrar</button>
+      </div>
+    </div>
+    <div class="login-err" id="loginErr" role="alert"></div>
+    <button type="submit" class="btn btn-primary login-btn" id="loginBtn">Entrar</button>
+    <div class="login-foot">Acceso restringido.</div>
+  </form>
+</div>
+
+<!-- ============ APP (NAVEGACIÓN HÍBRIDA ENTERPRISE) ============ -->
+<div id="app" class="app hidden">
+
+  <aside class="ent-sidebar" id="ent-sidebar" aria-label="Menú lateral de módulos">
+    <div class="ent-sb-head">
+      <div class="ent-sb-brand" onclick="switchMainView('gantt')" role="button" tabindex="0" title="Ir al Cronograma Maestro">
+        <img src="/brand/its-maid-logo.png" alt="ITS MAID" class="ent-sb-logo">
+        <div class="ent-sb-brand-txt">
+          <strong>ITS MAID</strong>
+          <span>BBVA · 3026000133</span>
+        </div>
+      </div>
+      <button type="button" class="ent-sb-toggle" id="ent-sb-toggle" onclick="toggleEnterpriseSidebar()" title="Contraer o expandir menú lateral (Ctrl+B)" aria-label="Contraer o expandir menú lateral">
+        <i class="fa-solid fa-sidebar-toggle"></i>
+      </button>
+    </div>
+
+    <nav class="main-nav" aria-label="Navegación principal">
+      <div class="ent-nav-section" aria-hidden="true">Operación</div>
+      <button class="nav-tab" onclick="switchMainView('calendario')" id="nav-calendario" title="Calendario">
+        <i class="fa-solid fa-calendar-days"></i>
+        <span class="nav-lbl-full">Calendario</span>
+        <span class="nav-lbl-mob">Calendario</span>
+        <span class="cnt" id="cnt-cal">0</span>
+      </button>
+      <button class="nav-tab active" onclick="switchMainView('gantt')" id="nav-gantt" title="Activas">
+        <i class="fa-solid fa-bars-staggered"></i>
+        <span class="nav-lbl-full">Activas</span>
+        <span class="nav-lbl-mob">Activas</span>
+        <span class="cnt" id="cnt-gantt">0</span>
+      </button>
+      <button class="nav-tab" onclick="switchMainView('completadas')" id="nav-completadas" title="Completadas">
+        <i class="fa-solid fa-check-circle"></i>
+        <span class="nav-lbl-full">Completadas</span>
+        <span class="nav-lbl-mob">Complet.</span>
+        <span class="cnt" id="cnt-comp">0</span>
+      </button>
+      <button class="nav-tab" onclick="switchMainView('canceladas')" id="nav-canceladas" title="Canceladas">
+        <i class="fa-solid fa-ban"></i>
+        <span class="nav-lbl-full">Canceladas</span>
+        <span class="nav-lbl-mob">Cancel.</span>
+        <span class="cnt" id="cnt-canc">0</span>
+      </button>
+
+      <div class="ent-nav-section" aria-hidden="true">Finanzas</div>
+      <button class="nav-tab" onclick="switchMainView('gastos')" id="nav-gastos" title="Control de Gastos">
+        <i class="fa-solid fa-receipt"></i>
+        <span class="nav-lbl-full">Gastos</span>
+        <span class="nav-lbl-mob">Gastos</span>
+        <span class="cnt" id="cnt-gastos">0</span>
+      </button>
+      <button class="nav-tab" onclick="switchMainView('proyecciones')" id="nav-proyecciones" title="Proyecciones y Simulador">
+        <i class="fa-solid fa-chart-line"></i>
+        <span class="nav-lbl-full">Proyecciones</span>
+        <span class="nav-lbl-mob">Proyecc.</span>
+      </button>
+
+      <div class="ent-nav-section ent-nav-sep" aria-hidden="true">Servicios y Guía</div>
+      <button class="nav-tab" onclick="switchMainView('manto')" id="nav-manto" title="Manto · Reportes Preventivos">
+        <i class="fa-solid fa-wrench"></i>
+        <span class="nav-lbl-full">Manto</span>
+        <span class="nav-lbl-mob">Manto</span>
+      </button>
+      <button class="nav-tab" onclick="switchMainView('guia')" id="nav-guia" title="Guía del Puesto">
+        <i class="fa-solid fa-book-open"></i>
+        <span class="nav-lbl-full">Guía</span>
+        <span class="nav-lbl-mob">Guía</span>
+      </button>
+    </nav>
+
+    <div class="ent-sb-foot">
+      <button type="button" class="ent-sb-util" onclick="openSettings()" title="Ajustes, plazos y usuarios">
+        <i class="fa-solid fa-sliders"></i>
+        <span class="ent-sb-util-txt">Ajustes del sistema</span>
+      </button>
+      <div class="ent-sb-user">
+        <span class="ent-avatar" id="ent-user-avatar">U</span>
+        <div class="ent-user-meta">
+          <strong id="ent-user-name">Sesión activa</strong>
+          <small id="ent-user-role">Operación</small>
+        </div>
+        <button type="button" class="ent-sb-icon" onclick="openChangePassModal(getCurrentUser())" title="Cambiar mi contraseña" aria-label="Cambiar mi contraseña">
+          <i class="fa-solid fa-key"></i>
+        </button>
+        <button type="button" class="ent-sb-icon" onclick="logout()" title="Cerrar sesión" aria-label="Cerrar sesión">
+          <i class="fa-solid fa-arrow-right-from-bracket"></i>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="ent-main-stage">
+    <header class="top ent-topbar">
+      <div class="brand ent-context-head">
+        <img src="/brand/its-maid-logo.png" alt="ITS MAID" class="ent-mob-logo ent-mob-mark">
+        <div class="ent-breadcrumb">
+          <span class="ent-bc-root">Control de asignaciones</span>
+          <span class="ent-bc-sep" aria-hidden="true">/</span>
+          <h1 id="ent-view-title">Activas</h1>
+        </div>
+        <span class="contract">Contrato 3026000133</span>
+      </div>
+
+      <div class="top-tools">
+        <button type="button" class="ent-cmd-trigger" onclick="openCommandPalette()" title="Búsqueda rápida y comandos (Ctrl+K)">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <span>Buscar…</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <span id="permission-badge" class="pill pill-blue hidden"></span>
+        <span id="sync-status" role="status" aria-live="polite">Conectando…</span>
+        <button id="conflict-review" class="btn btn-line hidden" onclick="reviewConflict()">Revisar conflicto</button>
+        <button id="retry-save" class="btn btn-line hidden" onclick="saveData()">Reintentar guardado</button>
+        <button type="button" class="btn btn-line ent-zen-btn" id="btn-ent-zen" onclick="toggleGanttFocusMode()" title="Modo enfoque: ampliar espacio del Gantt (Z)">
+          <i class="fa-solid fa-expand-wide"></i>
+          <span>Enfoque</span>
+        </button>
+        <button class="btn btn-aqua" onclick="openNewUdaModal()"><i class="fa-solid fa-plus"></i> Nueva UDA</button>
+        <button class="icon-btn ent-top-only-mob" onclick="openChangePassModal(getCurrentUser())" title="Cambiar mi contraseña" aria-label="Cambiar mi contraseña"><i class="fa-solid fa-key"></i></button>
+        <button class="icon-btn ent-top-only-mob" onclick="openSettings()" title="Plazos, nube y respaldo" aria-label="Ajustes"><i class="fa-solid fa-sliders"></i></button>
+        <button class="icon-btn ent-top-only-mob" onclick="logout()" title="Cerrar sesión" aria-label="Cerrar sesión"><i class="fa-solid fa-arrow-right-from-bracket"></i></button>
+      </div>
+    </header>
+  <div id="draft-banner" class="draft-banner hidden" role="status">
+    <div><strong>Hay un borrador de tu sesión anterior</strong><p>Se guardó en este dispositivo. Recupéralo para revisarlo antes de enviarlo al servidor.</p></div>
+    <div class="row-btns"><button class="btn btn-primary" onclick="recoverDraft()">Recuperar borrador</button><button class="btn btn-line" onclick="downloadDraft()">Descargar borrador</button><button class="btn btn-line" onclick="discardDraft()">Descartar</button></div>
+  </div>
+
+  <p id="access-notice" class="block hidden" role="status">Tu cuenta está activa, pero no tiene módulos asignados. Solicita a César que revise tus permisos.</p>
+  <div id="view-gantt" class="view-pane">
+  <div class="bar">
+    <div class="mob-gantt-head">
+      <div class="seg mob-gantt-mode" role="group" aria-label="Vista en celular">
+        <button type="button" id="mob-gantt-list" class="on" onclick="setMobileGanttMode('list')"><i class="fa-solid fa-table"></i> Tarjetas</button>
+        <button type="button" id="mob-gantt-chart" onclick="setMobileGanttMode('chart')"><i class="fa-solid fa-bars-staggered"></i> Barras Gantt</button>
+      </div>
+      <button type="button" class="btn btn-line mob-filter-toggle" id="mob-filter-toggle" onclick="toggleMobileGanttFilters()" aria-expanded="false">
+        <i class="fa-solid fa-sliders"></i> Filtros
+      </button>
+    </div>
+    <div class="tabs-f" id="filter-tabs"></div>
+    <div class="filters">
+      <div class="search" role="search">
+        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+        <input type="text" aria-label="Buscar asignaciones" id="searchInput" oninput="renderAll()" placeholder="Buscar…" autocomplete="off" spellcheck="false" enterkeyhint="search">
+        <span class="search-count" id="search-count" aria-live="polite"></span>
+        <button type="button" class="search-clear" id="search-clear" aria-label="Borrar búsqueda" title="Borrar búsqueda (Esc)"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+        <kbd class="search-kbd" aria-hidden="true" title="Presiona / para buscar">/</kbd>
+      </div>
+      <select aria-label="Filtrar por estado" id="filterRegion" onchange="renderAll()">
+        <option value="ALL">Todos los estados</option>
+      </select>
+      <select aria-label="Ordenar asignaciones" id="sortOrder" onchange="renderAll()">
+        <option value="RECENT">Orden: Agregadas recientemente</option>
+        <option value="DATE_DESC">Fecha: Más recientes primero</option>
+        <option value="DATE_ASC">Fecha: Más antiguas primero</option>
+        <option value="NAME_ASC">Nombre: A → Z</option>
+        <option value="NAME_DESC">Nombre: Z → A</option>
+      </select>
+      <button type="button" class="btn-monthly-pill" id="btn-gantt-monthly" onclick="toggleGanttMonthly()" aria-expanded="false" title="Ver u ocultar utilidad mensual generada por obras terminadas">
+        <i class="fa-solid fa-chart-line"></i> Utilidad/mes <b id="gantt-monthly-avg">$0</b>
+      </button>
+      <div class="seg">
+        <button onclick="setZoom('fit')" id="zoomFit" class="on" title="Todo el calendario en pantalla, sin desplazarte">Ajustar</button>
+        <button onclick="setZoom('win')" id="zoomWin" title="30 días atrás y 60 adelante de hoy">90 días</button>
+        <button onclick="setZoom('normal')" id="zoomNormal">Normal</button>
+        <button onclick="setZoom('wide')" id="zoomWide">Detalle</button>
+      </div>
+    </div>
+  </div>
+  <div id="gantt-monthly-strip" class="gantt-monthly-strip hidden" role="region" aria-label="Utilidad mensual por obras terminadas"></div>
+
+  <div class="main">
+    <div class="left">
+      <div class="left-head">
+        <div class="h-name">Asignación</div>
+        <div class="h-st">Estatus</div>
+        <div class="h-docs" title="Documentos cumplidos (6)">Docs</div>
+      </div>
+      <div id="left-list" onscroll="syncScroll('left')"></div>
+    </div>
+
+    <div class="right">
+      <div id="gantt-header"><div id="gantt-header-inner"></div></div>
+      <div id="right-gantt" onscroll="syncScroll('right')">
+        <div id="gantt-body-inner"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <div class="legend-items">
+      <span><i class="sw p-cert"></i>Certificación</span>
+      <span><i class="sw p-cot"></i>Cotización</span>
+      <span><i class="sw p-wait"></i>Respuesta del banco</span>
+      <span><i class="vdot-sw"></i>Visita previa a la obra</span>
+      <span><i class="sw p-exec"></i>Obra</span>
+      <span><i class="sw p-close"></i>Cierre</span>
+      <span><i class="sw p-pay"></i>Pago</span>
+      <span><i class="sw p-late"></i>Vencida</span>
+    </div>
+    <div class="foot-right">
+      <span class="money">Venta acumulada c/IVA <b id="money-total"></b></span>
+      <button onclick="scrollToToday()">Ir a hoy</button>
+      <button onclick="expandAllRows(true)">Desplegar fases</button>
+      <button onclick="expandAllRows(false)">Contraer</button>
+    </div>
+  </div>
+  </div><!-- /view-gantt -->
+  <!-- VISTA CALENDARIO EJECUTIVO -->
+  <div id="view-calendario" class="view-pane hidden">
+    <div class="page-wrap cal-page-wrap">
+      <div class="cal-top-card">
+        <div class="cal-top-bar">
+          <div class="cal-month-nav">
+            <button type="button" class="btn btn-line cal-nav-btn" onclick="calShiftMonth(-1)" aria-label="Mes anterior"><i class="fa-solid fa-chevron-left"></i></button>
+            <h2 id="cal-month-title">Diciembre 2026</h2>
+            <button type="button" class="btn btn-line cal-nav-btn" onclick="calShiftMonth(1)" aria-label="Mes siguiente"><i class="fa-solid fa-chevron-right"></i></button>
+            <div class="cal-quick-btns">
+              <button type="button" class="btn btn-line cal-today-btn" onclick="calGoToday()">Hoy</button>
+              <button type="button" class="btn btn-line cal-today-btn" onclick="calGoTomorrow()">Mañana</button>
+            </div>
+          </div>
+
+          <div class="cal-controls">
+            <div class="kpi-strip cal-kpis" id="cal-kpis"></div>
+            <div class="cal-filter-selects">
+              <select id="cal-filter-region" aria-label="Filtrar calendario por estado" onchange="renderCalendarioView()">
+                <option value="ALL">Todos los estados</option>
+              </select>
+              <select id="cal-filter-encargado" aria-label="Filtrar calendario por encargado" onchange="renderCalendarioView()">
+                <option value="ALL">Todos los encargados</option>
+              </select>
+            </div>
+            <div class="seg" role="group" aria-label="Modo de visualización del calendario">
+              <button type="button" id="cal-mode-grid" class="on" onclick="calSetViewMode('grid')">Mes</button>
+              <button type="button" id="cal-mode-agenda" onclick="calSetViewMode('agenda')">Agenda</button>
+            </div>
+            <button type="button" class="btn btn-line cal-mob-filter-btn" id="cal-mob-filter-btn" onclick="calToggleMobileFilters()" aria-expanded="false">
+              <i class="fa-solid fa-sliders"></i> Filtros
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="cal-overdue-panel" class="cal-overdue-panel hidden" role="region" aria-label="Detalle de alertas vencidas"></div>
+      <div id="cal-today-visits-strip" class="cal-today-strip hidden" aria-label="Visitas programadas hoy y mañana"></div>
+
+      <div class="cal-workspace">
+        <section class="page-card cal-board-card">
+          <div id="cal-grid-wrap" class="cal-grid-wrap">
+            <div class="cal-weekdays" aria-hidden="true">
+              <div><span class="wd-full">Lunes</span><span class="wd-short">L</span></div>
+              <div><span class="wd-full">Martes</span><span class="wd-short">M</span></div>
+              <div><span class="wd-full">Miércoles</span><span class="wd-short">M</span></div>
+              <div><span class="wd-full">Jueves</span><span class="wd-short">J</span></div>
+              <div><span class="wd-full">Viernes</span><span class="wd-short">V</span></div>
+              <div class="wknd"><span class="wd-full">Sábado</span><span class="wd-short">S</span></div>
+              <div class="wknd"><span class="wd-full">Domingo</span><span class="wd-short">D</span></div>
+            </div>
+            <div id="cal-days-grid" class="cal-days-grid"></div>
+          </div>
+
+          <div id="cal-agenda-wrap" class="cal-agenda-wrap hidden">
+            <div id="cal-agenda-list" class="cal-agenda-list"></div>
+          </div>
+        </section>
+
+        <aside class="page-card cal-side-card" aria-label="Detalle del día seleccionado y próximos vencimientos">
+          <div class="cal-side-head">
+            <div>
+              <span class="cal-side-kicker">Agenda del día</span>
+              <h3 id="cal-selected-date-label">Hoy</h3>
+            </div>
+            <span class="pill pill-blue" id="cal-selected-count">0 eventos</span>
+          </div>
+          <div id="cal-day-detail-list" class="cal-day-detail-list"></div>
+
+          <div class="cal-upcoming-box">
+            <div class="cal-upcoming-head">
+              <h4>Próximos 14 días y vencidos</h4>
+            </div>
+            <div id="cal-upcoming-list" class="cal-upcoming-list"></div>
+          </div>
+        </aside>
+      </div>
+
+      <section id="cal-legend-bar" class="cal-legend-bar" aria-label="Simbología de colores del calendario"></section>
+    </div>
+  </div>
+
+  <!-- VISTA COMPLETADAS -->
+  <div id="view-completadas" class="view-pane hidden">
+    <div class="page-wrap">
+      <div class="page-card">
+        <div class="page-head">
+          <div class="page-head-left">
+            <h2>Completadas</h2>
+            <div class="tabs-f comp-sub-tabs" id="comp-filter-tabs"></div>
+          </div>
+          <div class="kpi-strip">
+            <div class="seg" role="group" aria-label="Modo de visualización de completadas">
+              <button type="button" id="btn-comp-mode-resumen" class="on" onclick="setCompletadasMode('resumen')">Resumen</button>
+              <button type="button" id="btn-comp-mode-gantt" onclick="setCompletadasMode('gantt')">Gantt</button>
+            </div>
+            <span>Completadas:<b id="comp-kpi-count">0</b></span>
+            <span>Venta con IVA:<b id="comp-kpi-venta">$0</b></span>
+            <span>Gasto real:<b id="comp-kpi-gasto" style="color:var(--red)">$0</b></span>
+            <span>Utilidad con IVA:<b id="comp-kpi-util" style="color:var(--green)">$0</b></span>
+          </div>
+        </div>
+        <div id="comp-resumen-wrap" class="tbl-scroll">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>UDA</th>
+                <th>Sucursal</th>
+                <th>Región</th>
+                <th>Trabajo</th>
+                <th>Proveedor</th>
+                <th>Fin de Obra</th>
+                <th>Expediente</th>
+                <th>Factura</th>
+                <th>Fecha Pago / Est.</th>
+                <th>Venta sin IVA</th>
+                <th>Venta c/IVA</th>
+                <th>Gasto Real</th>
+                <th>Utilidad con IVA</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-completadas"></tbody>
+          </table>
+        </div>
+        <div id="comp-gantt-wrap" class="mini-gantt-wrap hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VISTA CANCELADAS Y DESESTIMADAS -->
+  <div id="view-canceladas" class="view-pane hidden">
+    <div class="page-wrap">
+      <div class="page-card">
+        <div class="page-head">
+          <div>
+            <h2>Canceladas</h2>
+          </div>
+          <div class="kpi-strip">
+            <div class="seg" role="group" aria-label="Modo de visualización de canceladas">
+              <button type="button" id="btn-canc-mode-resumen" class="on" onclick="setCanceladasMode('resumen')">Resumen</button>
+              <button type="button" id="btn-canc-mode-gantt" onclick="setCanceladasMode('gantt')">Gantt</button>
+            </div>
+            <span>Total:<b id="canc-kpi-count">0</b></span>
+            <span>Gastos incurridos:<b id="canc-kpi-gasto" style="color:var(--red)">$0</b></span>
+          </div>
+        </div>
+        <div id="canc-resumen-wrap" class="tbl-scroll">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>UDA</th>
+                <th>Sucursal</th>
+                <th>CR</th>
+                <th>Región</th>
+                <th>Descripción del Trabajo</th>
+                <th>Llegada UDA</th>
+                <th>Estatus</th>
+                <th>Gasto Incurrido</th>
+                <th>Motivo / Comentarios BBVA</th>
+                <th>Acción</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-canceladas"></tbody>
+          </table>
+        </div>
+        <div id="canc-gantt-wrap" class="mini-gantt-wrap hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VISTA REGISTRO Y DETALLE DE GASTOS -->
+  <div id="view-gastos" class="view-pane hidden">
+    <div class="page-wrap">
+      <div class="page-card">
+        <div class="page-head">
+          <div>
+            <h2>Control de gastos</h2>
+          </div>
+          <div class="kpi-strip">
+            <div class="seg">
+              <button id="btn-gview-det" class="on" onclick="switchGastosSubView('detalle')">Detalle de Gastos</button>
+              <button id="btn-gview-res" onclick="switchGastosSubView('resumen')">Registro de Gastos</button>
+            </div>
+            <select id="filterGastoCat" onchange="renderGastosView()" style="border:1px solid var(--line);border-radius:7px;padding:6px 10px;font:inherit;font-size:12.5px">
+              <option value="ALL">Todas las categorías</option>
+              <option value="Proveedor">Proveedor</option>
+              <option value="Herramienta y equipo">Herramienta y equipo</option>
+              <option value="Gastos generales">Gastos generales</option>
+              <option value="Vuelos">Vuelos</option>
+              <option value="Materiales">Materiales</option>
+              <option value="Viáticos">Viáticos</option>
+              <option value="Transporte">Transporte</option>
+              <option value="Otros">Otros</option>
+            </select>
+            <span>Total registrado:<b id="gastos-kpi-total" style="color:var(--red)">$0</b></span>
+            <span>Movimientos:<b id="gastos-kpi-count">0</b></span>
+            <button class="btn btn-primary" onclick="openNewGastoModal()"><i class="fa-solid fa-plus"></i> Capturar gasto</button>
+          </div>
+        </div>
+        <div id="gastos-subview-detalle" class="tbl-scroll">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>UDA</th>
+                <th>Sucursal</th>
+                <th>CR</th>
+                <th>Categoría</th>
+                <th>Concepto / Detalle</th>
+                <th>Monto</th>
+                <th>Folio / Ticket</th>
+                <th>Comercio / Proveedor</th>
+                <th>Comprobante</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="tbody-gastos-detalle"></tbody>
+          </table>
+        </div>
+        <div id="gastos-subview-resumen" class="tbl-scroll hidden">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>UDA</th>
+                <th>Sucursal</th>
+                <th>CR</th>
+                <th>Estatus</th>
+                <th>Proveedor</th>
+                <th>Herramienta y Eq.</th>
+                <th>Materiales</th>
+                <th>Viáticos / Vuelos / Transp.</th>
+                <th>Gastos Grales / Otros</th>
+                <th>TOTAL GASTADO</th>
+                <th>Venta c/IVA</th>
+                <th>Utilidad con IVA</th>
+                <th>Mov.</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-gastos-resumen"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- VISTA UTILIDAD MENSUAL Y PROYECCIONES DE CUADRILLA -->
+  <div id="view-proyecciones" class="view-pane hidden">
+    <div class="page-wrap proy-wrap">
+      <div class="proy-top-card">
+        <div class="proy-top-main">
+          <div>
+            <h2>Proyecciones y simulador de cuadrilla</h2>
+          </div>
+          <div class="proy-scope-bar">
+            <label class="proy-size-field">
+              <span>Estado a analizar</span>
+              <select id="proy-scope-region" onchange="onProyScopeChange()">
+                <option value="ALL">Todos los estados</option>
+              </select>
+            </label>
+            <label class="proy-size-field">
+              <span>Tamaño de obra</span>
+              <select id="proy-scope-size" onchange="onProyScopeChange()">
+                <option value="ALL">Todas las obras</option>
+                <option value="SMALL">Obras pequeñas</option>
+                <option value="LARGE">Obras grandes</option>
+              </select>
+            </label>
+            <button type="button" class="btn btn-line hidden" id="proy-scope-reset" onclick="resetProyScope()">Ver todo</button>
+            <button type="button" class="btn btn-primary proy-print-btn" onclick="openProposalModal()">
+              <i class="fa-solid fa-file-invoice-dollar"></i> Propuesta PDF / Imprimir
+            </button>
+          </div>
+        </div>
+        <div class="proy-kpi-row">
+          <span class="pill pill-blue" id="proy-active-scope-badge">Alcance: Todos los estados · Todas las obras</span>
+          <div class="kpi-strip">
+            <span>Terminadas:<b id="proy-kpi-count">0</b></span>
+            <span>Venta c/IVA:<b id="proy-kpi-venta">$0</b></span>
+            <span>Gasto real:<b id="proy-kpi-gasto" style="color:var(--red)">$0</b></span>
+            <span>Utilidad c/IVA:<b id="proy-kpi-util" style="color:var(--green)">$0</b></span>
+            <span>Promedio/mes:<b id="proy-kpi-avg" style="color:var(--blue)">$0</b></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- SIMULADOR POR ROLES + COMPARATIVA HISTÓRICA PROVEEDOR VS CUADRILLA -->
+      <div class="proy-grid">
+        <section class="page-card proy-panel">
+          <div class="page-head">
+            <div>
+              <h3>1. Estructura del equipo propio</h3>
+            </div>
+            <div class="row-btns" style="margin:0">
+              <button type="button" class="btn btn-line" onclick="resetCrewSimulator()" style="padding:5px 10px;font-size:12px">Restablecer</button>
+            </div>
+          </div>
+          <div class="sim-body">
+            <div class="g3">
+              <div class="f">
+                <label for="sim-crews">Cuadrillas activas</label>
+                <input type="number" id="sim-crews" min="1" max="50" step="1" value="1" oninput="updateCrewSimulator()">
+              </div>
+              <div class="f">
+                <label for="sim-days">Días trabajados / sem</label>
+                <select id="sim-days" onchange="updateCrewSimulator()">
+                  <option value="5">5 días</option>
+                  <option value="6" selected>6 días</option>
+                  <option value="7">7 días</option>
+                </select>
+              </div>
+              <div class="f">
+                <label for="sim-month-weeks">Cálculo mensual</label>
+                <select id="sim-month-weeks" onchange="updateCrewSimulator()">
+                  <option value="4" selected>4 semanas</option>
+                  <option value="4.3333">4.33 semanas</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="sim-roles-box">
+              <div class="sim-roles-head">
+                <span>Rol operativo</span>
+                <span>Cant.</span>
+                <span>Sueldo semanal c/u ($ MXN)</span>
+                <span style="text-align:right">Subtotal / sem</span>
+              </div>
+
+              <div class="sim-role-row">
+                <div class="sim-role-name">
+                  <strong>Técnico todólogo</strong>
+                </div>
+                <input type="number" id="sim-tech-qty" min="0" max="20" step="1" value="1" aria-label="Cantidad de técnicos por cuadrilla" oninput="updateCrewSimulator()">
+                <input type="number" id="sim-tech-pay" min="0" step="100" value="4500" aria-label="Sueldo semanal del técnico" oninput="updateCrewSimulator()">
+                <b id="sim-tech-sub">$4,500</b>
+              </div>
+
+              <div class="sim-role-row">
+                <div class="sim-role-name">
+                  <strong>Ayudante general</strong>
+                </div>
+                <input type="number" id="sim-help-qty" min="0" max="20" step="1" value="1" aria-label="Cantidad de ayudantes por cuadrilla" oninput="updateCrewSimulator()">
+                <input type="number" id="sim-help-pay" min="0" step="100" value="3500" aria-label="Sueldo semanal del ayudante" oninput="updateCrewSimulator()">
+                <b id="sim-help-sub">$3,500</b>
+              </div>
+
+              <div class="sim-role-row sup-row" id="sim-sup-row">
+                <label class="sim-sup-toggle">
+                  <input type="checkbox" id="sim-sup-on" onchange="updateCrewSimulator()">
+                  <span>
+                    <strong>Supervisor local</strong>
+                  </span>
+                </label>
+                <input type="number" id="sim-sup-qty" min="1" max="10" step="1" value="1" aria-label="Cantidad de supervisores" oninput="updateCrewSimulator()">
+                <input type="number" id="sim-sup-pay" min="0" step="100" value="4500" aria-label="Sueldo semanal del supervisor" oninput="updateCrewSimulator()">
+                <b id="sim-sup-sub">$0</b>
+              </div>
+            </div>
+
+            <div class="g2" style="margin-top:12px">
+              <div class="f">
+                <label for="sim-extra-week">Gasolina y viáticos por cuadrilla ($/sem)</label>
+                <input type="number" id="sim-extra-week" min="0" step="100" value="1500" oninput="updateCrewSimulator()">
+              </div>
+              <div class="f">
+                <label for="sim-mat-pct">Materiales directos (% sobre venta)</label>
+                <input type="number" id="sim-mat-pct" min="0" max="95" step="1" value="20" oninput="updateCrewSimulator()">
+              </div>
+            </div>
+
+            <div class="g2" style="margin-top:12px">
+              <div class="f">
+                <label for="sim-rev-source">Escenario mensual a evaluar</label>
+                <select id="sim-rev-source" onchange="updateCrewSimulator()">
+                  <option value="AVG">Promedio mensual real del alcance elegido</option>
+                  <option value="CUSTOM">Meta manual de venta mensual c/IVA</option>
+                </select>
+              </div>
+              <div class="f hidden" id="sim-custom-rev-wrap">
+                <label for="sim-custom-rev">Venta mensual proyectada c/IVA ($ MXN)</label>
+                <input type="number" id="sim-custom-rev" min="0" step="1000" value="120000" oninput="updateCrewSimulator()">
+              </div>
+            </div>
+
+            <div class="sim-kpis">
+              <div class="sim-card">
+                <span>Costo fijo semanal (<span id="sim-total-people">2 pers.</span>)</span>
+                <b id="sim-out-weekly">$0</b>
+                <small id="sim-out-weekly-sub">Nómina + operación semanal</small>
+              </div>
+              <div class="sim-card">
+                <span id="sim-out-monthly-label">Costo fijo mensual (4 sem)</span>
+                <b id="sim-out-monthly-crew" style="color:var(--red)">$0</b>
+                <small id="sim-out-monthly-alt">Mes calendario (4.33 sem): $0</small>
+              </div>
+              <div class="sim-card">
+                <span>Costo total + materiales</span>
+                <b id="sim-out-monthly-total" style="color:var(--red)">$0</b>
+                <small id="sim-out-mat-sub">Materiales est.: $0</small>
+              </div>
+              <div class="sim-card highlight">
+                <span>Utilidad mensual con cuadrilla</span>
+                <b id="sim-out-profit">$0</b>
+                <small id="sim-out-margin">Margen proyectado: 0%</small>
+              </div>
+            </div>
+
+            <div class="sim-insights">
+              <div class="sim-insight" id="sim-out-breakeven"></div>
+              <div class="sim-insight" id="sim-out-compare"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Columna derecha: Trabajo generado por mes en el alcance activo -->
+        <section class="page-card proy-panel">
+          <div class="page-head">
+            <div>
+              <h3>2. Trabajo generado por mes</h3>
+            </div>
+          </div>
+          <div class="tbl-scroll">
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th>Mes de término</th>
+                  <th>Obras</th>
+                  <th>Venta c/IVA</th>
+                  <th>Gasto Proveedor</th>
+                  <th>Utilidad Real</th>
+                  <th>Margen</th>
+                  <th style="min-width:115px">Balance</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-proyecciones-mes"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- COMPARATIVA HISTÓRICA MES A MES: PROVEEDOR VS CUADRILLA PROPIA -->
+      <section class="page-card proy-panel proy-compare-section">
+        <div class="page-head">
+          <div>
+            <h3>3. Comparativa mensual: Proveedor vs. Cuadrilla</h3>
+          </div>
+          <div class="kpi-strip" id="proy-compare-kpis"></div>
+        </div>
+        <div class="proy-compare-chart-wrap">
+          <div class="proy-legend" aria-hidden="true" style="padding:12px 20px 0">
+            <span><i style="background:#E06D6D"></i>Gasto real con Proveedor</span>
+            <span><i style="background:#1C66B0"></i>Costo con Cuadrilla + Materiales</span>
+          </div>
+          <div class="proy-chart" id="proy-compare-chart"></div>
+        </div>
+        <div class="tbl-scroll">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>Mes</th>
+                <th>Obras</th>
+                <th>Venta c/IVA</th>
+                <th>Gasto Proveedor</th>
+                <th>Utilidad Proveedor</th>
+                <th>Costo Cuadrilla + Mat.</th>
+                <th>Utilidad con Cuadrilla</th>
+                <th>Impacto Mensual</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-proy-compare"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SIMULACIÓN POR SERVICIO / ASIGNACIÓN INDIVIDUAL + MATERIAL APROXIMADO -->
+      <section class="page-card proy-panel proy-services-section">
+        <div class="page-head">
+          <div>
+            <h3>3B. Simulación por servicio</h3>
+          </div>
+          <div class="proy-service-filters">
+            <label class="proy-size-field">
+              <span>Estatus a listar</span>
+              <select id="proy-srv-status">
+                <option value="DONE" selected>Terminadas</option>
+                <option value="ACTIVE">Activas</option>
+                <option value="ALL_VALID">Todas</option>
+              </select>
+            </label>
+            <div class="row-btns" style="margin:0">
+              <button type="button" class="btn btn-line" id="btn-srv-select-loss" style="padding:6px 10px;font-size:12px" title="Marcar servicios donde el proveedor dejó margen menor a 30% o pérdida">Marcar caros / pérdida</button>
+              <button type="button" class="btn btn-line" id="btn-srv-select-all" style="padding:6px 10px;font-size:12px">Marcar todos</button>
+              <button type="button" class="btn btn-line" id="btn-srv-clear-all" style="padding:6px 10px;font-size:12px">Limpiar</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="proy-srv-kpis" id="proy-srv-kpis"></div>
+
+        <div class="tbl-scroll proy-srv-table-wrap">
+          <table class="tbl proy-srv-tbl">
+            <thead>
+              <tr>
+                <th style="width:40px">Incluir</th>
+                <th>Servicio / Sucursal</th>
+                <th>Estatus</th>
+                <th>Venta c/IVA</th>
+                <th>Gasto Proveedor</th>
+                <th>Días cuadrilla</th>
+                <th>Material ($)</th>
+                <th>Viáticos ($)</th>
+                <th>Costo con Tu Cuadrilla</th>
+                <th>Ahorro vs. Proveedor</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-proy-services"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- RENTABILIDAD POR ESTADO + SEPARACIÓN OBRAS PEQUEÑAS VS GRANDES -->
+      <div class="proy-insights two">
+        <section class="page-card proy-panel">
+          <div class="page-head">
+            <div>
+              <h3>4. Rentabilidad por estado</h3>
+            </div>
+          </div>
+          <div class="tbl-scroll">
+            <table class="tbl">
+              <thead><tr><th>Estado</th><th>Obras</th><th>Venta c/IVA</th><th>Gasto real</th><th>Utilidad</th><th>Margen</th></tr></thead>
+              <tbody id="tbody-proy-region"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="page-card proy-panel proy-size-card">
+          <div class="page-head">
+            <div>
+              <h3>5. Obras pequeñas vs. grandes</h3>
+            </div>
+            <div class="proy-size-controls">
+              <label class="proy-size-field">
+                <span>Corte ($ MXN)</span>
+                <input type="number" id="proy-size-threshold" min="0" step="10000" value="100000">
+              </label>
+              <label class="proy-size-field">
+                <span>Clasificar por</span>
+                <select id="proy-size-basis">
+                  <option value="venta_iva" selected>Venta c/IVA</option>
+                  <option value="venta_net">Venta sin IVA</option>
+                  <option value="costo">Costo real</option>
+                </select>
+              </label>
+            </div>
+          </div>
+          <div class="proy-size-body">
+            <div class="proy-size-cards" id="proy-size-summary"></div>
+            <div class="tbl-scroll" style="margin-top:12px;max-height:240px">
+              <table class="tbl">
+                <thead>
+                  <tr>
+                    <th>Mes</th>
+                    <th>Pequeñas</th>
+                    <th>Utilidad peq.</th>
+                    <th>Grandes</th>
+                    <th>Utilidad gdes.</th>
+                    <th>Total mes</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-proy-size-mes"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- GRÁFICA MENSUAL, PIPELINE Y COBRANZA DEL ALCANCE -->
+      <div class="proy-insights">
+        <section class="page-card proy-panel">
+          <div class="page-head">
+            <div>
+              <h3>Venta, gasto y utilidad por mes</h3>
+            </div>
+            <div class="proy-legend" aria-hidden="true">
+              <span><i style="background:#1C66B0"></i>Venta</span>
+              <span><i style="background:#E07878"></i>Gasto</span>
+              <span><i style="background:#1E9E68"></i>Utilidad</span>
+            </div>
+          </div>
+          <div class="proy-chart" id="proy-chart"></div>
+        </section>
+        <section class="page-card proy-panel">
+          <div class="page-head">
+            <div>
+              <h3>Pipeline de venta</h3>
+            </div>
+          </div>
+          <div id="proy-pipeline"></div>
+        </section>
+      </div>
+
+      <section class="page-card proy-panel" style="flex:none">
+        <div class="page-head">
+          <div>
+            <h3>Cobranza esperada por mes</h3>
+            <p id="proy-cobros-sub"></p>
+          </div>
+        </div>
+        <div class="tbl-scroll">
+          <table class="tbl">
+            <thead><tr><th>Mes estimado de pago</th><th>Obras</th><th>Monto c/IVA</th><th>Estado</th></tr></thead>
+            <tbody id="tbody-proy-cobros"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+
+  <!-- VISTA MANTO — REPORTES PREVENTIVOS + CALENDARIO DE LEVANTAMIENTOS -->
+  <div id="view-manto" class="view-pane hidden">
+    <div class="page-wrap manto-wrap">
+      <div class="manto-subnav-bar" role="tablist" aria-label="Secciones de Manto">
+        <div class="seg">
+          <button type="button" id="btn-manto-sub-rep" class="on" onclick="switchMantoSubView('reportes')">
+            <i class="fa-solid fa-wrench"></i> Reportes Preventivos
+          </button>
+          <button type="button" id="btn-manto-sub-cal" onclick="switchMantoSubView('calendario')">
+            <i class="fa-solid fa-calendar-days"></i> Calendario Levantamientos <b class="manto-sub-cnt" id="manto-cal-tab-cnt">0</b>
+          </button>
+        </div>
+      </div>
+
+      <div id="manto-subview-reportes">
+      <div class="manto-hero-card">
+        <div class="manto-hero-top">
+          <div class="manto-brand-head">
+            <span class="manto-brand-badge"><i class="fa-solid fa-wrench"></i></span>
+            <div>
+              <h2>Manto · Reportes Preventivos</h2>
+              <p>Generador independiente de evidencias Antes / Después con plantilla It's Maid.</p>
+            </div>
+          </div>
+          <div class="manto-hero-pills">
+            <span class="pill pill-green" id="manto-tpl-pill">Plantilla integrada</span>
+            <span class="pill pill-aqua" id="manto-cache-pill">0 en caché</span>
+          </div>
+        </div>
+
+        <div class="manto-form-grid">
+          <div class="f">
+            <label for="manto-cliente">Cliente / Proyecto</label>
+            <input type="text" id="manto-cliente" autocomplete="off" oninput="onMantoProjectNameChange()">
+          </div>
+          <div class="f">
+            <label for="manto-fecha">Fecha de servicio</label>
+            <input type="date" id="manto-fecha">
+          </div>
+          <div class="f">
+            <label for="manto-modelo">Modelo IA</label>
+            <select id="manto-modelo">
+              <option value="gemini-3.5-flash-lite" selected>gemini-3.5-flash-lite</option>
+              <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+              <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+            </select>
+          </div>
+          <div class="f">
+            <label for="manto-max-fotos">Fotos / slide</label>
+            <select id="manto-max-fotos">
+              <option value="2" selected>2 fotos</option>
+              <option value="4">4 fotos</option>
+            </select>
+          </div>
+          <div class="f">
+            <label for="manto-lote">Fotos / lote</label>
+            <select id="manto-lote">
+              <option value="10">10</option>
+              <option value="15" selected>15</option>
+              <option value="20">20</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="manto-key-box" class="fia-key-box hidden" style="margin-top:12px">
+          <label for="manto-api-key">Gemini API Key (Manto · independiente de BBVA)</label>
+          <input type="password" id="manto-api-key" autocomplete="off">
+        </div>
+
+        <label class="manto-dropzone" id="manto-dropzone">
+          <span class="manto-drop-ic"><i class="fa-solid fa-wand-magic-sparkles"></i></span>
+          <strong id="manto-photos-label">Arrastra tus fotos o carpeta completa aquí, o haz clic para seleccionar</strong>
+          <small id="manto-photos-sub">Ordena por fecha automáticamente y descarta duplicadas locales antes de usar IA</small>
+          <input type="file" id="manto-photos-input" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple onchange="onMantoPhotosSelected(event)">
+        </label>
+
+        <div class="manto-actions-bar">
+          <div class="row-btns" style="margin:0">
+            <button type="button" class="btn btn-primary manto-btn-gen" id="btn-manto-run" onclick="runMantoGenerateWithIa()" disabled>
+              <i class="fa-solid fa-wand-magic-sparkles"></i> Generar Reporte (IA)
+            </button>
+            <button type="button" class="btn btn-line hidden" id="btn-manto-stop" onclick="stopMantoProcess()">Detener</button>
+            <button type="button" class="btn btn-aqua" id="btn-manto-regen" onclick="runMantoRegenerateNoIa()" disabled>
+              <i class="fa-solid fa-download"></i> Regenerar PPTX (Sin IA)
+            </button>
+          </div>
+
+          <div class="fia-side-actions">
+            <div class="fia-dir-group">
+              <button type="button" class="btn btn-line fia-dir-btn" id="btn-manto-dir" onclick="pickMantoExportFolder()" title="Elegir carpeta destino para guardar tus reportes de Manto">
+                <i class="fa-solid fa-folder-open"></i> <span id="manto-dir-label">Carpeta destino</span>
+              </button>
+              <button type="button" class="fia-dir-clear hidden" id="btn-manto-dir-clear" onclick="clearMantoExportFolder()" title="Volver a guardar en Descargas" aria-label="Quitar carpeta destino">&times;</button>
+            </div>
+            <button type="button" class="btn btn-line fia-tool-btn" onclick="clearMantoLoadedPhotos()">Limpiar fotos</button>
+            <button type="button" class="btn btn-text-danger" style="padding:5px 8px;font-size:11.5px" onclick="clearMantoCache()">Limpiar caché</button>
+          </div>
+        </div>
+
+        <div id="manto-progress-wrap" class="fia-progress-wrap hidden">
+          <div class="fia-progress-track"><i id="manto-progress-bar" style="width:0%"></i></div>
+          <small id="manto-progress-text"></small>
+        </div>
+
+        <p id="manto-status" class="fia-status" role="status"></p>
+
+        <details class="fia-tools-details" id="manto-log-details">
+          <summary>Registro de actividad</summary>
+          <pre id="manto-log" class="manto-log"></pre>
+        </details>
+      </div>
+
+      <section id="manto-equipos-section" class="manto-equipos-section hidden">
+        <div class="manto-sec-bar">
+          <div>
+            <h3>Equipos detectados (<span id="manto-equipos-cnt">0</span>)</h3>
+            <p>Puedes ajustar nombres u observaciones técnicas y pulsar <b>Regenerar PPTX (Sin IA)</b> sin gastar cuota.</p>
+          </div>
+          <div class="row-btns" style="margin:0">
+            <button type="button" class="btn btn-line" onclick="addMantoEquipoManual()"><i class="fa-solid fa-plus"></i> Agregar equipo</button>
+            <button type="button" class="btn btn-aqua" onclick="runMantoRegenerateNoIa()"><i class="fa-solid fa-download"></i> Descargar PPTX actualizado</button>
+          </div>
+        </div>
+        <div id="manto-equipos-list" class="manto-equipos-list"></div>
+      </section>
+      </div><!-- /manto-subview-reportes -->
+
+      <!-- SUBVISTA: CALENDARIO DE LEVANTAMIENTOS MANTO -->
+      <div id="manto-subview-calendario" class="mcal-wrap hidden" data-cal-mode="grid">
+        <div class="cal-top-card">
+          <div class="cal-top-bar">
+            <div class="cal-month-nav">
+              <button type="button" class="btn btn-line cal-nav-btn" onclick="mcalShiftMonth(-1)" aria-label="Mes anterior"><i class="fa-solid fa-chevron-left"></i></button>
+              <h2 id="mcal-month-title">Diciembre 2026</h2>
+              <button type="button" class="btn btn-line cal-nav-btn" onclick="mcalShiftMonth(1)" aria-label="Mes siguiente"><i class="fa-solid fa-chevron-right"></i></button>
+              <div class="cal-quick-btns">
+                <button type="button" class="btn btn-line cal-today-btn" onclick="mcalGoToday()">Hoy</button>
+                <button type="button" class="btn btn-line cal-today-btn" onclick="mcalGoTomorrow()">Mañana</button>
+              </div>
+            </div>
+
+            <div class="cal-controls">
+              <div class="kpi-strip cal-kpis" id="mcal-kpis"></div>
+              <div class="seg" role="group" aria-label="Modo de visualización del calendario de Manto">
+                <button type="button" id="mcal-mode-grid" class="on" onclick="mcalSetViewMode('grid')">Mes</button>
+                <button type="button" id="mcal-mode-agenda" onclick="mcalSetViewMode('agenda')">Agenda</button>
+              </div>
+              <button type="button" class="btn btn-aqua" onclick="openMantoLevModal()">
+                <i class="fa-solid fa-plus"></i> Agendar levantamiento
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="mcal-today-strip" class="cal-today-strip hidden" aria-label="Levantamientos próximos hoy y mañana"></div>
+
+        <div class="cal-workspace">
+          <section class="page-card cal-board-card">
+            <div id="mcal-grid-wrap" class="cal-grid-wrap">
+              <div class="cal-weekdays" aria-hidden="true">
+                <div><span class="wd-full">Lunes</span><span class="wd-short">L</span></div>
+                <div><span class="wd-full">Martes</span><span class="wd-short">M</span></div>
+                <div><span class="wd-full">Miércoles</span><span class="wd-short">M</span></div>
+                <div><span class="wd-full">Jueves</span><span class="wd-short">J</span></div>
+                <div><span class="wd-full">Viernes</span><span class="wd-short">V</span></div>
+                <div class="wknd"><span class="wd-full">Sábado</span><span class="wd-short">S</span></div>
+                <div class="wknd"><span class="wd-full">Domingo</span><span class="wd-short">D</span></div>
+              </div>
+              <div id="mcal-days-grid" class="cal-days-grid"></div>
+            </div>
+
+            <div id="mcal-agenda-wrap" class="cal-agenda-wrap hidden">
+              <div id="mcal-agenda-list" class="cal-agenda-list"></div>
+            </div>
+          </section>
+
+          <aside class="page-card cal-side-card" aria-label="Levantamientos del día seleccionado y próximos">
+            <div class="cal-side-head">
+              <div>
+                <span class="cal-side-kicker">Levantamientos del día</span>
+                <h3 id="mcal-selected-date-label">Hoy</h3>
+              </div>
+              <span class="pill pill-blue" id="mcal-selected-count">0 levantamientos</span>
+            </div>
+            <div id="mcal-day-detail-list" class="cal-day-detail-list"></div>
+
+            <div class="cal-upcoming-box">
+              <div class="cal-upcoming-head">
+                <h4>Próximos 14 días</h4>
+              </div>
+              <div id="mcal-upcoming-list" class="cal-upcoming-list"></div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VISTA GUÍA OPERATIVA PARA EL RELEVO DEL PUESTO -->
+  <div id="view-guia" class="view-pane hidden">
+    <div class="page-wrap guia-wrap">
+      <div class="page-card guia-card">
+        <div class="page-head guia-head">
+          <div>
+            <h2>Guía operativa del puesto</h2>
+          </div>
+          <div class="guia-nav-pills" role="tablist" aria-label="Secciones de la guía">
+            <button type="button" class="guia-pill on" data-guia-sec="ALL" onclick="filterGuiaSections('ALL', this)">Todo</button>
+            <button type="button" class="guia-pill" data-guia-sec="flujo" onclick="filterGuiaSections('flujo', this)">Flujo y reglas</button>
+            <button type="button" class="guia-pill" data-guia-sec="macro" onclick="filterGuiaSections('macro', this)">Fichero y Carátula</button>
+            <button type="button" class="guia-pill" data-guia-sec="docs" onclick="filterGuiaSections('docs', this)">Documentos extra</button>
+            <button type="button" class="guia-pill" data-guia-sec="app" onclick="filterGuiaSections('app', this)">Uso de la app</button>
+          </div>
+        </div>
+
+        <div class="guia-body">
+          <section class="guia-sec" data-guia-group="flujo">
+            <h3>1. Flujo y reglas críticas de operación</h3>
+            <div class="guia-grid">
+              <article class="guia-box">
+                <h4>Llegada de UDA y certificación</h4>
+                <ul>
+                  <li>Al llegar la asignación (por ejemplo, código UDA, CR, sucursal, dirección y trabajo), se programa levantamiento/certificación y se envía certificación y cotización en el plazo establecido (7 días naturales por defecto).</li>
+                  <li>Si no se pudo ingresar o falta reprogramar, se marca <b>Esperando reagendación</b> con su motivo para darle seguimiento.</li>
+                  <li>Si faltan alcances para cotizar, se activa el indicador correspondiente hasta enviar la cotización.</li>
+                </ul>
+              </article>
+
+              <article class="guia-box">
+                <h4>Candados antes de iniciar obra</h4>
+                <ul>
+                  <li><b>VoBo por escrito:</b> nunca iniciar ejecución sin autorización escrita del supervisor de zona por correo (no basta llamada ni WhatsApp).</li>
+                  <li><b>Proyectos PIC:</b> requieren folio y autorización escrita del Comité de Redes.</li>
+                  <li><b>Proyectos RAS (cajeros):</b> no intervenir voz, datos ni pantallas.</li>
+                  <li><b>Operación lunes:</b> toda obra menor iniciada debe dejar la sucursal operando sin falta el lunes.</li>
+                </ul>
+              </article>
+            </div>
+          </section>
+
+          <section class="guia-sec" data-guia-group="macro">
+            <h3>2. Macro de Fichero y Carátula</h3>
+            <div class="guia-grid">
+              <article class="guia-box">
+                <h4>Limpieza y búsqueda previa</h4>
+                <ol class="guia-ol">
+                  <li>Antes de capturar cualquier dato, pulsa <b>Limpiar</b> y <b>Limpiar fichero</b>.</li>
+                  <li>Enseguida pulsa <b>Buscar</b> para que la hoja quede limpia y lista.</li>
+                  <li>Al terminar la captura, pulsa <b>Guardar_Empresa</b> para que genere y entregue los dos archivos resultantes.</li>
+                </ol>
+              </article>
+
+              <article class="guia-box">
+                <h4>Cómo sacar la Posición y llenar campos</h4>
+                <ol class="guia-ol">
+                  <li>Abre la pestaña <b>Conceptos_Texto largo</b>, busca el concepto y copia su código <b>COD HOMO 2025</b>.</li>
+                  <li>Busca ese código en <b>Cat. Mat. GMI_inversión_pesos</b> (o en <b>Cat._GMI_inversión_pesos_fronte</b> si aplica frontera) para obtener el número de <b>Posición</b>.</li>
+                  <li>Llena únicamente <b>GPS</b>, <b>CR</b>, <b>Posición</b> y <b>Cantidad</b>. Si el trabajo aplica costo fronterizo, pon el <b>CR</b> ahí y repítelo también en <b>CR_Fronterizo</b>.</li>
+                </ol>
+              </article>
+            </div>
+          </section>
+
+          <section class="guia-sec" data-guia-group="docs">
+            <h3>3. Documentos extra y cierre administrativo</h3>
+            <div class="guia-grid">
+              <article class="guia-box">
+                <h4>Accesos y extras en sitio</h4>
+                <ul>
+                  <li><b>Accesos:</b> se solicitan con anticipación (48 horas antes) con formato de acceso, vigencia, horario y sucursal/CR.</li>
+                  <li><b>INEs:</b> se adjuntan para accesos cuando aplique.</li>
+                  <li><b>Cartas responsivas:</b> se integran cuando aplique (por ejemplo, entrega de llaves, horarios especiales o condiciones de sitio).</li>
+                </ul>
+              </article>
+
+              <article class="guia-box">
+                <h4>Cierre, reporte final y cobranza</h4>
+                <ul>
+                  <li><b>Reporte final:</b> siempre se entrega como parte de los documentos de cierre; es una presentación con imágenes del trabajo (puedes armarla desde el módulo correspondiente de la app).</li>
+                  <li><b>Soporte de cierre y cobro:</b> se respaldan actas (inicio/entrega), carátula, fichero, generadores, <b>comprobantes de pago</b> y <b>SUAs</b>.</li>
+                </ul>
+              </article>
+            </div>
+          </section>
+
+          <section class="guia-sec" data-guia-group="app">
+            <h3>4. Uso de la app y criterios de organización</h3>
+            <div class="guia-grid">
+              <article class="guia-box">
+                <h4>Separación de estatus y vistas</h4>
+                <ul>
+                  <li><b>Calendario:</b> agenda de visitas con horario, inicios, compromisos y alertas vencidas (con vistas <b>Mes</b> y <b>Agenda</b>, más saltos a <b>Hoy</b> y <b>Mañana</b>).</li>
+                  <li><b>Activas:</b> únicamente asignaciones en trámite, en obra o en pausa; cada fila muestra lo esencial y al abrirla se ve la <b>línea de tiempo vertical</b> con la <b>bitácora</b> al final.</li>
+                  <li><b>Completadas y Canceladas:</b> separadas con filtros y doble vista <b>Resumen | Gantt</b>.</li>
+                </ul>
+              </article>
+
+              <article class="guia-box">
+                <h4>Gastos, proyecciones y Manto</h4>
+                <ul>
+                  <li><b>Gastos:</b> registra movimientos por UDA para mantener actualizado el costo y la utilidad.</li>
+                  <li><b>Proyecciones:</b> revisa cortes mensuales y simula escenarios de cuadrilla propia vs. proveedor.</li>
+                  <li><b>Manto:</b> módulo independiente para generar reportes preventivos con evidencias Antes / Después.</li>
+                </ul>
+              </article>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  </div><!-- /ent-main-stage -->
+
+  <!-- PANEL LATERAL -->
+  <div class="scrim" id="scrim" onclick="closeDrawer()"></div>
+  <aside inert id="drawer" class="drawer" aria-label="Detalle de la UDA">
+    <!-- VISOR FOTOGRÁFICO LATERAL IZQUIERDO (SPLIT-VIEW JUNTO A FOTOS IA) -->
+    <section id="fia-viewer-panel" class="fia-viewer-panel hidden" aria-label="Vista previa de fotografía">
+      <header class="fia-v-top">
+        <div class="fia-v-title-box">
+          <span class="fia-v-counter" id="fia-v-counter">1 / 1</span>
+          <strong class="fia-v-fname" id="fia-v-fname">Fotografía</strong>
+        </div>
+        <div class="fia-v-tools">
+          <button type="button" class="fia-v-tbtn" data-v-act="zoom-out" title="Alejar (−)" aria-label="Alejar">&minus;</button>
+          <button type="button" class="fia-v-tbtn fia-v-zoom-lbl" id="fia-v-zoom-lbl" data-v-act="zoom-reset" title="Restablecer zoom">100%</button>
+          <button type="button" class="fia-v-tbtn" data-v-act="zoom-in" title="Acercar (+)" aria-label="Acercar">+</button>
+          <button type="button" class="fia-v-tbtn" data-v-act="rotate" title="Girar 90° (R)" aria-label="Girar 90 grados">&#8635;</button>
+          <button type="button" class="fia-v-tbtn fia-v-close" data-v-act="close" title="Cerrar vista previa (Esc)" aria-label="Cerrar vista previa"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+      </header>
+
+      <div class="fia-v-stage" id="fia-v-stage">
+        <button type="button" class="fia-v-nav fia-v-prev" id="fia-v-prev" data-v-act="prev" title="Anterior (←)" aria-label="Foto anterior"><i class="fa-solid fa-chevron-left"></i></button>
+        <div class="fia-v-canvas" id="fia-v-canvas">
+          <img id="fia-v-img" alt="Vista previa" draggable="false">
+        </div>
+        <button type="button" class="fia-v-nav fia-v-next" id="fia-v-next" data-v-act="next" title="Siguiente (→)" aria-label="Foto siguiente"><i class="fa-solid fa-chevron-right"></i></button>
+        <div class="fia-v-badges">
+          <span class="pill pill-blue" id="fia-v-conf"></span>
+          <span class="fia-v-date hidden" id="fia-v-date"></span>
+        </div>
+      </div>
+
+      <footer class="fia-v-foot">
+        <p class="fia-v-desc" id="fia-v-desc"></p>
+        <div class="fia-asig-list" id="fia-v-pills"></div>
+        <div class="fia-v-controls">
+          <select id="fia-v-add-sheet" class="fia-add-sheet" aria-label="Agregar concepto"></select>
+          <select id="fia-v-tipo" class="fia-sel-tipo" aria-label="Bloque destino">
+            <option value="REPORTE">Reporte</option>
+            <option value="CROQUIS">Croquis</option>
+          </select>
+          <label class="fia-inc-chk"><input type="checkbox" id="fia-v-use"> <span>Usar</span></label>
+        </div>
+      </footer>
+    </section>
+    <!-- LÍNEA DE TIEMPO CRONOLÓGICA ACOPLADA A LA IZQUIERDA (ABIERTA POR DEFECTO EN PC) -->
+    <section id="uda-timeline-panel" class="uda-tl-panel hidden" aria-label="Resumen cronológico de la UDA">
+      <header class="uda-tl-head">
+        <div>
+          <span class="uda-tl-kicker">Resumen cronológico</span>
+          <strong id="uda-tl-title">Línea de tiempo</strong>
+        </div>
+        <button type="button" class="uda-tl-close" onclick="toggleDrawerTimeline()" title="Ocultar línea de tiempo" aria-label="Ocultar línea de tiempo">
+          <i class="fa-solid fa-chevron-right"></i>
+        </button>
+      </header>
+      <div id="uda-tl-list" class="uda-tl-list"></div>
+    </section>
+
+    <div class="d-head">
+      <div class="d-head-main">
+        <div class="d-line">
+          <span id="drawer-uda"></span>
+          <span id="drawer-cr"></span>
+          <span id="drawer-status-pill" class="d-status-pill"></span>
+        </div>
+        <h2 id="drawer-sucursal"></h2>
+        <p id="drawer-desc"></p>
+      </div>
+      <div class="d-head-actions">
+        <button type="button" id="btn-drawer-timeline" class="d-tl-toggle" onclick="toggleDrawerTimeline(true)" title="Mostrar u ocultar línea de tiempo" aria-pressed="true">
+          <i class="fa-solid fa-sidebar-toggle"></i>
+        </button>
+        <button class="x" onclick="closeDrawer()" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button onclick="switchDrawerTab('tab-fechas')" id="btn-tab-fechas" class="tab on"><i class="fa-solid fa-sliders"></i><span>Detalle</span></button>
+      <button onclick="switchDrawerTab('tab-evidencias')" id="btn-tab-evidencias" class="tab"><i class="fa-solid fa-camera"></i><span>Fotos sitio</span><b class="tab-badge hidden" id="drawer-ev-cnt">0</b></button>
+      <button onclick="switchDrawerTab('tab-gastos-uda')" id="btn-tab-gastos-uda" class="tab"><i class="fa-solid fa-receipt"></i><span>Gastos</span><b class="tab-badge" id="drawer-gastos-cnt">0</b></button>
+      <button onclick="switchDrawerTab('tab-fotos-ia')" id="btn-tab-fotos-ia" class="tab"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Fotos IA</span></button>
+      <button onclick="switchDrawerTab('tab-correos')" id="btn-tab-correos" class="tab"><i class="fa-regular fa-copy"></i><span>Correos</span></button>
+      <button onclick="switchDrawerTab('tab-protocolo')" id="btn-tab-protocolo" class="tab"><i class="fa-solid fa-check-circle"></i><span>Reglas</span></button>
+    </div>
+
+    <div class="d-body">
+
+      <!-- 1. DETALLE -->
+      <div id="tab-fechas" class="d-pane">
+        <section id="mob-uda-timeline" class="mob-uda-tl hidden is-open" aria-label="Resumen cronológico móvil">
+          <button type="button" class="mob-uda-tl-bar" onclick="toggleDrawerTimeline()">
+            <div class="mob-uda-tl-title">
+              <span class="mob-uda-tl-kicker">Resumen cronológico</span>
+              <strong id="mob-uda-tl-count">0 hitos</strong>
+            </div>
+            <i class="fa-solid fa-chevron-down mob-uda-tl-chev"></i>
+          </button>
+          <div id="mob-uda-tl-list" class="uda-tl-list mob-uda-tl-body"></div>
+        </section>
+
+        <section id="provider-uda-card" class="sec d-card prov-uda-card hidden" aria-label="Resumen del servicio asignado"></section>
+
+        <section class="sec d-card" id="work-situation">
+          <div class="d-sec-head"><span class="d-step">01</span><h3>Situación de la obra</h3></div>
+          <div class="f" style="margin-bottom:12px"><label for="edit-sucursal">Sucursal</label><input type="text" id="edit-sucursal" maxlength="300" required></div>
+          <div class="g2" style="margin-bottom:12px">
+            <div class="f"><label for="edit-cr">CR</label><input type="text" id="edit-cr" maxlength="300" required></div>
+            <div class="f"><label for="edit-os">OS</label><input type="text" id="edit-os" maxlength="300"></div>
+          </div>
+          <div class="f" style="margin-bottom:12px">
+            <div class="dir-label-row">
+              <label for="edit-direccion">Dirección</label>
+              <a id="btn-drawer-maps" href="#" target="_blank" rel="noopener noreferrer" class="dir-maps-link is-disabled" onclick="if(this.classList.contains('is-disabled')){event.preventDefault();return false;}">
+                <i class="fa-solid fa-location-dot"></i> Abrir en Maps
+              </a>
+            </div>
+            <input type="text" id="edit-direccion" maxlength="1000" oninput="if(typeof syncDrawerMapsBtn==='function')syncDrawerMapsBtn()">
+          </div>
+          <div class="f" style="margin-bottom:14px"><label for="edit-desc">Descripción del trabajo</label><textarea id="edit-desc" rows="2" maxlength="20000" required></textarea></div>
+          <div class="g3">
+            <div class="f">
+              <label for="edit-estatus">Estatus</label>
+              <select id="edit-estatus" onchange="showEstatusHint();if(typeof updateDrawerHeaderStatus==='function')updateDrawerHeaderStatus()">
+                <optgroup label="Trámite">
+                  <option value="Por certificar">Por certificar</option>
+                  <option value="Esperando VoBo">Esperando VoBo</option>
+                  <option value="Por programar">Por programar</option>
+                </optgroup>
+                <optgroup label="Obra">
+                  <option value="En obra">En obra</option>
+                  <option value="En cierre">En cierre</option>
+                </optgroup>
+                <optgroup label="Cobranza">
+                  <option value="Por cobrar">Por cobrar</option>
+                  <option value="Pagada">Pagada</option>
+                </optgroup>
+                <optgroup label="Otros">
+                  <option value="En pausa">En pausa</option>
+                  <option value="Cancelada">Cancelada</option>
+                  <option value="Desestimada">Desestimada</option>
+                </optgroup>
+              </select>
+              <p class="note" id="hint-estatus"></p>
+            </div>
+            <div class="f">
+              <label for="edit-tipo">Categoría</label>
+              <select id="edit-tipo" onchange="applyPresetType()">
+                <option value="General">Obra Menor General</option>
+                <option value="Interceramic">Piso Interceramic</option>
+                <option value="Impermeabilizacion">Impermeabilización</option>
+                <option value="PIC">Proyecto PIC / Persianas</option>
+                <option value="RAS">Proyecto RAS / Cajeros ATM</option>
+              </select>
+            </div>
+            <div class="f">
+              <label for="edit-fichero">Fichero</label>
+              <select id="edit-fichero">
+                <option value="Correctivo">Correctivo</option>
+                <option value="Preventivo">Preventivo</option>
+                <option value="Inversión">Inversión</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <section class="sec d-card">
+          <div class="d-sec-head"><span class="d-step">02</span><h3>Responsables</h3></div>
+          <div class="g2">
+            <div class="f">
+              <label for="edit-prov">Proveedor asignado</label>
+              <input type="text" id="edit-prov" list="list-proveedores" autocomplete="off"><datalist id="list-proveedores"></datalist>
+            </div>
+            <div class="f">
+              <label for="edit-encargado">Encargado regional</label>
+              <input type="text" id="edit-encargado" list="list-encargados" autocomplete="off">
+              <datalist id="list-encargados"></datalist>
+            </div>
+          </div>
+        </section>
+
+        <div class="sec d-card">
+          <div class="d-sec-head"><span class="d-step">03</span><h3>Planeación y ejecución</h3></div>
+          <div class="g2">
+            <div class="f">
+              <label for="edit-f-asig"><i class="p-cert"></i>Llegada del correo</label>
+              <input type="date" id="edit-f-asig" onchange="recalcDatesInDrawer()">
+            </div>
+            <div class="f">
+              <label for="edit-f-cert-prog"><i class="p-cert"></i>Certificación programada</label>
+              <div class="dt-row">
+                <input type="date" id="edit-f-cert-prog" aria-label="Fecha de certificación programada">
+                <input type="time" id="edit-h-cert-prog" aria-label="Hora de certificación programada" title="Hora (opcional)">
+              </div>
+            </div>
+            <div class="f">
+              <label for="edit-f-visita-cert"><i class="p-cert"></i>Visita realizada</label>
+              <input type="date" id="edit-f-visita-cert">
+            </div>
+            <div class="f">
+              <label for="edit-f-cert"><i class="p-cert"></i>Certificación enviada</label>
+              <input type="date" id="edit-f-cert">
+              <p id="hint-cert-limit" class="note"></p>
+            </div>
+
+            <div class="f span-all ent-reagenda-wrap">
+              <label class="switch ent-reagenda-switch" style="margin:0">
+                <input type="checkbox" id="edit-cert-reagenda" onchange="toggleCertReagenda()">
+                <span>Esperando reagendación de certificación / acceso detenido</span>
+              </label>
+              <div id="wrap-cert-reagenda-motivo" class="ent-reagenda-motivo hidden">
+                <label for="edit-cert-reagenda-motivo">Motivo</label>
+                <input type="text" id="edit-cert-reagenda-motivo" maxlength="300">
+              </div>
+            </div>
+
+            <div class="f span-all">
+              <label class="switch" style="margin:0">
+                <input type="checkbox" id="edit-alcances" onchange="toggleAlcances()">
+                <span>Faltan alcances para cotizar</span>
+              </label>
+            </div>
+            <div class="f span-all" id="wrap-cot">
+              <label for="edit-f-cot"><i class="p-cot"></i>Cotización enviada</label>
+              <input type="date" id="edit-f-cot">
+            </div>
+
+            <div class="f span-all d-subbox">
+              <div class="d-subbox-head">
+                <label style="margin:0"><i class="vdot-sw" style="width:9px;height:9px;margin-right:7px"></i>Visitas previas a obra</label>
+                <button type="button" class="btn btn-line btn-xs" onclick="addVisita()"><i class="fa-solid fa-plus"></i> Agregar visita</button>
+              </div>
+              <div id="visitas-list"></div>
+            </div>
+          </div>
+
+          <div class="g3" style="margin-top:14px">
+            <div class="f">
+              <label for="edit-f-ini"><i class="p-exec"></i>Inicio de obra</label>
+              <div class="dt-row">
+                <input type="date" id="edit-f-ini" onchange="recalcDatesInDrawer(true)" aria-label="Fecha de inicio de obra">
+                <input type="time" id="edit-h-ini" aria-label="Hora de inicio de obra" title="Hora (opcional)">
+              </div>
+            </div>
+            <div class="f">
+              <label for="edit-f-lim"><i class="p-late"></i>Límite compromiso</label>
+              <input type="date" id="edit-f-lim">
+            </div>
+            <div class="f">
+              <label for="edit-f-fin"><i class="p-exec"></i>Obra terminada</label>
+              <input type="date" id="edit-f-fin">
+            </div>
+          </div>
+        </div>
+
+        <section class="sec d-card" id="work-expediente">
+          <div class="d-sec-head">
+            <span class="d-step">04</span>
+            <h3>Expediente documental</h3>
+            <span class="d-exp-meter" id="drawer-exp-meter">0 / 7</span>
+          </div>
+          <div class="d-exp-bar"><i id="drawer-exp-bar-fill" style="width:0%"></i></div>
+
+          <div class="document-links" id="document-section">
+            <div id="work-documents" class="work-documents"></div>
+            <div id="document-editor" class="doc-inline-bar">
+              <input id="doc-url" type="url" maxlength="2000" aria-label="Enlace">
+              <button type="button" class="btn btn-line" onclick="addWorkDocument()"><i class="fa-solid fa-plus"></i> Agregar enlace</button>
+            </div>
+            <p id="document-status" class="hint" role="status"></p>
+          </div>
+
+          <div class="d-sublabel">Control de entrega</div>
+          <div class="checks" onchange="if(typeof updateDrawerChecklistMeter==='function')updateDrawerChecklistMeter()">
+            <label class="chk"><input type="checkbox" id="chk-vobo"><span>VoBo Supervisor</span></label>
+            <label class="chk"><input type="checkbox" id="chk-accesos"><span>Accesos + INEs</span></label>
+            <label class="chk"><input type="checkbox" id="chk-cert"><span>Certificación + Fotos</span></label>
+            <label class="chk"><input type="checkbox" id="chk-caratula"><span>Carátula Azul</span></label>
+            <label class="chk"><input type="checkbox" id="chk-actaini"><span>Acta de Inicio</span></label>
+            <label class="chk"><input type="checkbox" id="chk-actaent"><span>Acta de Entrega</span></label>
+            <label class="chk"><input type="checkbox" id="chk-ppt"><span>Reporte Fotográfico PPT</span></label>
+          </div>
+        </section>
+
+        <section class="sec d-card" id="work-finance">
+          <div class="d-sec-head"><span class="d-step">05</span><h3>Importes y cobranza</h3></div>
+          <div class="g2">
+            <div class="f">
+              <label for="edit-costo">Costo ($ MXN)</label>
+              <input type="number" step="0.01" id="edit-costo">
+              <p class="note" id="cost-origin-note"></p>
+            </div>
+            <div class="f">
+              <label for="edit-venta">Venta sin IVA ($ MXN)</label>
+              <input type="number" min="0" step="0.01" id="edit-venta" oninput="excelSalePending=false;updateVatPreview()">
+              <p class="note" id="sale-vat-preview" aria-live="polite"></p>
+            </div>
+          </div>
+          <label class="chk sale-approval"><input type="checkbox" id="edit-monto-aprobado"><span>Monto aprobado por BBVA</span></label>
+        </section>
+
+        <section class="sec d-card" id="work-bitacora">
+          <div class="d-sec-head"><span class="d-step">06</span><h3>Bitácora y pendientes</h3></div>
+          <div class="f span-all">
+            <textarea id="edit-comentarios" rows="3" oninput="if(typeof refreshDrawerTimelineBitacora==='function')refreshDrawerTimelineBitacora()"></textarea>
+          </div>
+        </section>
+
+        <div class="sec d-card d-card-compact" id="work-plazos">
+          <details class="more">
+            <summary>Plazos de esta UDA</summary>
+            <div class="inner">
+              <div class="g4">
+                <div class="f">
+                  <label for="edit-sla-cert"><i class="p-cert"></i>Certificación (días)</label>
+                  <input type="number" min="1" max="730" step="1" id="edit-sla-cert" oninput="recalcDatesInDrawer(false)">
+                  <label class="deadline-indefinite"><input type="checkbox" id="edit-sla-cert-indefinite" onchange="toggleIndefiniteDeadline('cert')"><span>Sin plazo</span></label>
+                </div>
+                <div class="f">
+                  <label for="edit-sla-exec"><i class="p-exec"></i>Obra (días)</label>
+                  <input type="number" min="1" max="730" step="1" id="edit-sla-exec" oninput="recalcDatesInDrawer(true)">
+                  <label class="deadline-indefinite"><input type="checkbox" id="edit-sla-exec-indefinite" onchange="toggleIndefiniteDeadline('exec')"><span>Sin plazo</span></label>
+                </div>
+                <div class="f">
+                  <label for="edit-sla-close"><i class="p-close"></i>Cierre (días)</label>
+                  <input type="number" min="1" max="730" step="1" id="edit-sla-close" oninput="recalcDatesInDrawer(false)">
+                  <label class="deadline-indefinite"><input type="checkbox" id="edit-sla-close-indefinite" onchange="toggleIndefiniteDeadline('close')"><span>Sin plazo</span></label>
+                </div>
+                <div class="f">
+                  <label for="edit-sla-pay"><i class="p-pay"></i>Pago (días)</label>
+                  <input type="number" min="1" max="730" step="1" id="edit-sla-pay" oninput="recalcDatesInDrawer(false)">
+                  <label class="deadline-indefinite"><input type="checkbox" id="edit-sla-pay-indefinite" onchange="toggleIndefiniteDeadline('pay')"><span>Sin plazo</span></label>
+                </div>
+              </div>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <!-- 1B. REPORTE FOTOGRÁFICO EN SITIO (CÁMARA / GALERÍA → CARPETA EN GOOGLE DRIVE) -->
+      <div id="tab-evidencias" class="d-pane hidden">
+        <div class="d-card ev-capture-card">
+          <div class="d-sec-head">
+            <h3>Subir fotos del trabajo</h3>
+            <button type="button" class="btn btn-line btn-xs" onclick="loadEvidenciasForCurrentUda(false)" title="Actualizar galería">Actualizar</button>
+          </div>
+
+          <div class="ev-capture-btns">
+            <label class="ev-big-btn ev-btn-gal">
+              <i class="fa-solid fa-images"></i>
+              <strong>Subir todas las fotos</strong>
+              <small>Selecciona todo el lote de tu galería</small>
+              <input type="file" id="ev-gallery-input" accept=".jpg,.jpeg,.png,.webp,image/*" multiple onchange="onEvidenciaFilesSelected(event)">
+            </label>
+
+            <label class="ev-big-btn ev-btn-cam">
+              <i class="fa-solid fa-camera"></i>
+              <strong>Tomar foto</strong>
+              <small>Abrir cámara del teléfono</small>
+              <input type="file" id="ev-camera-input" accept="image/*" capture="environment" onchange="onEvidenciaFilesSelected(event)">
+            </label>
+          </div>
+
+          <div id="ev-progress-wrap" class="fia-progress-wrap hidden" style="margin-top:12px">
+            <div class="fia-progress-track"><i id="ev-progress-bar" style="width:0%"></i></div>
+            <small id="ev-progress-text"></small>
+          </div>
+
+          <p id="ev-status" class="fia-status" role="status" style="margin-top:8px"></p>
+        </div>
+
+        <div class="d-card">
+          <div class="d-list-head">
+            <h3>Fotos cargadas en esta asignación</h3>
+            <div id="ev-folder-actions" class="row-btns hidden" style="margin:0"></div>
+          </div>
+          <div id="ev-gallery-grid" class="ev-gallery-grid"></div>
+        </div>
+      </div>
+
+      <!-- 2. GASTOS DE ESTA UDA -->
+      <div id="tab-gastos-uda" class="d-pane hidden">
+        <div class="gasto-kpis">
+          <div class="gk-card gk-sale">
+            <span>Venta c/IVA</span>
+            <b id="du-venta">$0</b>
+            <small id="du-venta-net" class="kpi-sub">Sin IVA: $0</small>
+          </div>
+          <div class="gk-card gk-cost">
+            <span>Total gastado</span>
+            <b id="du-gasto">$0</b>
+            <small class="kpi-sub">Acumulado UDA</small>
+          </div>
+          <div class="gk-card gk-profit">
+            <span>Utilidad c/IVA</span>
+            <b id="du-util">$0</b>
+            <small id="du-margin-pct" class="kpi-sub">Margen</small>
+          </div>
+        </div>
+
+        <div class="d-card">
+          <div class="d-list-head">
+            <h3>Movimientos registrados</h3>
+            <button type="button" class="btn btn-primary btn-sm" onclick="openNewGastoForCurrentUda()"><i class="fa-solid fa-plus"></i> Agregar gasto</button>
+          </div>
+          <div class="drawer-expenses-scroll" role="region" aria-label="Gastos de esta asignación" tabindex="0">
+            <table class="tbl drawer-expenses-table">
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Categoría</th>
+                  <th>Concepto</th>
+                  <th>Monto</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="tbody-drawer-gastos"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. FOTOS IA -->
+      <div id="tab-fotos-ia" class="d-pane hidden">
+        <div class="fia-top-box">
+          <div class="fia-intro">
+            <div class="fia-title-wrap">
+              <span class="fia-icon-badge"><i class="fa-solid fa-wand-magic-sparkles"></i></span>
+              <h3>Generador Fotográfico de Obra</h3>
+            </div>
+            <span class="pill pill-aqua" id="fia-cache-badge">0 en memoria</span>
+          </div>
+
+          <div class="fia-upload-grid">
+            <label class="fia-drop-card" id="fia-drop-excel">
+              <span class="fia-step-tag">01 · Excel base</span>
+              <strong id="fia-excel-name">Seleccionar o arrastrar .xlsx</strong>
+              <input type="file" id="fia-excel-input" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onchange="onFiaExcelSelected(event)">
+            </label>
+
+            <label class="fia-drop-card" id="fia-drop-photos">
+              <span class="fia-step-tag">02 · Fotos de obra</span>
+              <strong id="fia-photos-count">Seleccionar o arrastrar fotos</strong>
+              <input type="file" id="fia-photos-input" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple onchange="onFiaPhotosSelected(event)">
+            </label>
+          </div>
+
+          <div class="fia-cfg-row">
+            <label class="fia-cfg-field">
+              <span>Modelo IA</span>
+              <select id="fia-modelo">
+                <option value="gemini-3.5-flash-lite" selected>gemini-3.5-flash-lite</option>
+                <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+                <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+              </select>
+            </label>
+            <label class="fia-cfg-field">
+              <span>Mín. %</span>
+              <input type="number" id="fia-min-conf" min="10" max="95" value="60">
+            </label>
+            <label class="fia-cfg-field">
+              <span>Azul ≥ %</span>
+              <input type="number" id="fia-alta-conf" min="50" max="100" value="85">
+            </label>
+            <label class="fia-cfg-field">
+              <span>Sin fotos</span>
+              <input type="text" id="fia-color-sin" value="D9E1F2" maxlength="7">
+            </label>
+            <label class="fia-cfg-field">
+              <span>Fotos/slide</span>
+              <select id="fia-fotos-slide">
+                <option value="6">6</option>
+                <option value="8" selected>8</option>
+                <option value="9">9</option>
+                <option value="10">10</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="fia-opt-row">
+            <label class="fia-inc-chk">
+              <input type="checkbox" id="fia-paint-tabs" checked>
+              <span>Pintar pestañas por confianza</span>
+            </label>
+          </div>
+
+          <div id="fia-key-box" class="fia-key-box hidden">
+            <label for="fia-api-key">Gemini API Key</label>
+            <input type="password" id="fia-api-key" autocomplete="off">
+          </div>
+
+          <div class="fia-actions-bar">
+            <div class="row-btns" style="margin:0">
+              <button type="button" class="btn btn-primary" id="btn-fia-run" onclick="runFotosIaClassification()" disabled>
+                <i class="fa-solid fa-wand-magic-sparkles"></i> Analizar con IA
+              </button>
+              <button type="button" class="btn btn-line hidden" id="btn-fia-stop" onclick="stopFotosIaClassification()">Detener</button>
+              <button type="button" class="btn btn-aqua" id="btn-fia-export-excel" onclick="exportFotosIaExcel()" disabled>
+                <i class="fa-solid fa-download"></i> Excel + Reporte
+              </button>
+              <button type="button" class="btn btn-line" id="btn-fia-export-ppt" onclick="exportFotosIaPptx()" disabled>
+                <i class="fa-solid fa-download"></i> PowerPoint
+              </button>
+              <button type="button" class="btn btn-line fia-adic-btn" id="btn-fia-adicionales" onclick="runAdicionalesSearch()" disabled>
+                <i class="fa-solid fa-magnifying-glass"></i> Buscar adicionales
+              </button>
+            </div>
+            <div class="fia-side-actions">
+              <div class="fia-dir-group">
+                <button type="button" class="btn btn-line fia-dir-btn" id="btn-fia-dir" onclick="pickFotosIaExportFolder()" title="Elegir carpeta donde guardar directamente los archivos generados">
+                  <i class="fa-solid fa-folder-open"></i> <span id="fia-dir-label">Carpeta destino</span>
+                </button>
+                <button type="button" class="fia-dir-clear hidden" id="btn-fia-dir-clear" onclick="clearFotosIaExportFolder()" title="Volver a guardar en Descargas" aria-label="Quitar carpeta destino">&times;</button>
+              </div>
+              <button type="button" class="btn btn-line fia-tool-btn" id="btn-fia-retry-failed" onclick="retryUnclassifiedPhotos()">Reintentar pendientes</button>
+              <button type="button" class="btn btn-text-danger" style="padding:5px 8px;font-size:11.5px" onclick="clearFotosIaCache()">Limpiar memoria</button>
+            </div>
+          </div>
+
+          <details class="fia-tools-details">
+            <summary>Herramientas rápidas sin IA</summary>
+            <div class="fia-tools-bar">
+              <label class="btn btn-line fia-file-btn">
+                Quitar color pestañas
+                <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onchange="cleanExcelTabColorsFile(event)">
+              </label>
+              <label class="btn btn-line fia-file-btn">
+                Reacomodar PPTX
+                <input type="file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" onchange="reacomodarExistingPptxFile(event)">
+              </label>
+              <label class="btn btn-line fia-file-btn">
+                Importar caché
+                <input type="file" accept=".json,application/json" onchange="importFotosIaCacheJson(event)">
+              </label>
+              <button type="button" class="btn btn-line fia-tool-btn" onclick="exportFotosIaCacheJson()">
+                Exportar caché
+              </button>
+              <button type="button" class="btn btn-line fia-tool-btn" onclick="togglePreciarioQuickSearch()">
+                Preciario
+              </button>
+            </div>
+            <div id="fia-preciario-search-box" class="fia-prec-box hidden">
+              <input type="text" id="fia-preciario-query" placeholder="Buscar…" oninput="onPreciarioQuickSearch()" autocomplete="off">
+              <div id="fia-preciario-results" class="fia-prec-results"></div>
+            </div>
+          </details>
+
+          <div id="fia-progress-wrap" class="fia-progress-wrap hidden">
+            <div class="fia-progress-track"><i id="fia-progress-bar" style="width:0%"></i></div>
+            <small id="fia-progress-text"></small>
+          </div>
+
+          <p id="fia-status" class="fia-status" role="status"></p>
+        </div>
+
+        <div id="fia-adicionales-box" class="fia-adic-box hidden"></div>
+        <div class="fia-filter-strip" id="fia-summary-chips"></div>
+        <div class="fia-grid" id="fia-grid"></div>
+      </div>
+
+      <!-- 4. CORREOS -->
+      <div id="tab-correos" class="d-pane hidden">
+        <div class="d-card">
+          <div class="d-sec-head"><span class="d-step">01</span><h3>Configuración del mensaje</h3></div>
+          <div class="g2">
+            <div class="f">
+              <label for="mail-supervisor">Supervisor de zona</label>
+              <select id="mail-supervisor" onchange="generateEmailPreview()">
+                <option value="Gustavo Doñan">Gustavo Doñan</option>
+                <option value="Carlos Martínez">Carlos Martínez</option>
+                <option value="Manuel Velarde">Manuel Velarde</option>
+                <option value="Fernando Olvera">Fernando Olvera</option>
+              </select>
+            </div>
+            <div class="f">
+              <label for="mail-template">Plantilla</label>
+              <select id="mail-template" onchange="generateEmailPreview()">
+                <option value="ACCESOS">1. Solicitud de Accesos</option>
+                <option value="VOBO">2. Envío de Certificación y VoBo</option>
+                <option value="INTERCERAMIC">3. Ampliación de Plazo · Interceramic</option>
+                <option value="ACTA_INICIO">4. Acta de Inicio</option>
+                <option value="CIERRE">5. Cierre Administrativo</option>
+              </select>
+            </div>
+          </div>
+          <div class="f" id="mail-areas-wrap" style="margin-top:14px">
+            <label>Áreas de ingreso y horario</label>
+            <div class="chk-row">
+              <label class="chk"><input type="checkbox" id="area-ventanillas" checked onchange="generateEmailPreview()"><span>Ventanillas</span></label>
+              <label class="chk"><input type="checkbox" id="area-boveda" onchange="generateEmailPreview()"><span>Bóveda</span></label>
+              <label class="chk"><input type="checkbox" id="area-online" onchange="generateEmailPreview()"><span>Cuarto Online</span></label>
+              <label class="chk warn"><input type="checkbox" id="area-fuerahorario" onchange="generateEmailPreview()"><span>Fuera de horario</span></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="mail-window">
+          <div class="mail-win-top">
+            <div class="mail-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+            <span>Borrador listo para enviar</span>
+            <button type="button" onclick="copyEmailSubjectOnly()" class="btn btn-line btn-xs">Copiar asunto</button>
+          </div>
+          <dl class="mail-meta">
+            <dt>Para</dt><dd id="preview-to"></dd>
+            <dt>CC</dt><dd class="cc">Fernando Gutiérrez, Guillermo Gómez, Carlos Cruz</dd>
+            <dt>Asunto</dt><dd id="preview-subject"></dd>
+          </dl>
+          <textarea id="preview-body" class="mail-body" rows="11"></textarea>
+          <div class="mail-win-foot">
+            <button type="button" onclick="copyEmailToClipboard()" class="btn btn-primary mail-copy-btn">
+              <i class="fa-regular fa-copy"></i> Copiar correo completo
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. REGLAS -->
+      <div id="tab-protocolo" class="d-pane hidden">
+        <div class="rules-grid">
+          <article class="rule-card r-red">
+            <div class="rule-head">
+              <span class="rule-ic"><i class="fa-solid fa-ban"></i></span>
+              <div>
+                <span class="rule-tag">Crítico</span>
+                <h4>Candado de inicio de obra</h4>
+              </div>
+            </div>
+            <p>Prohibido ejecutar trabajos sin luz verde <strong>por escrito en correo</strong> del supervisor de zona (nunca llamada ni WhatsApp). En proyectos <strong>PIC</strong> se requiere folio y autorización escrita del Comité de Redes.</p>
+          </article>
+
+          <article class="rule-card r-amber">
+            <div class="rule-head">
+              <span class="rule-ic"><i class="fa-solid fa-key"></i></span>
+              <div>
+                <span class="rule-tag">48 horas antes</span>
+                <h4>Accesos y seguridad</h4>
+              </div>
+            </div>
+            <p>Enviar solicitud <strong>48 h antes</strong> con INEs en un solo PDF y formato de acceso. Fuera de horario adjuntar <strong>Carta Responsiva</strong>. Indicar ingreso a <strong>Ventanillas, Bóveda o Cuarto Online</strong> y mantener <strong>puerta cerrada</strong>.</p>
+          </article>
+
+          <article class="rule-card r-blue">
+            <div class="rule-head">
+              <span class="rule-ic"><i class="fa-solid fa-credit-card"></i></span>
+              <div>
+                <span class="rule-tag">Operación sucursal</span>
+                <h4>Proyectos RAS y operación lunes</h4>
+              </div>
+            </div>
+            <p>En movimientos de cajeros (RAS), <strong>no intervenir voz, datos ni pantallas</strong>. Toda obra menor iniciada debe dejar la sucursal operando sin falta el <strong>día lunes</strong>.</p>
+          </article>
+
+          <article class="rule-card r-green">
+            <div class="rule-head">
+              <span class="rule-ic"><i class="fa-solid fa-file-invoice-dollar"></i></span>
+              <div>
+                <span class="rule-tag">Máx. 7 días</span>
+                <h4>Cierre, facturación y cobranza</h4>
+              </div>
+            </div>
+            <p>Máximo <strong>7 días naturales</strong> tras concluir obra para entregar cierre administrativo. Plazo estimado de pago hasta <strong>4 meses</strong>; enviar <strong>Carta de Adeudo cada 3 meses</strong>.</p>
+          </article>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="d-foot drawer-footer">
+      <div class="drawer-feedback"><p id="drawer-save-status" role="status">Sin cambios pendientes</p><p id="drawer-validation" role="alert"></p></div>
+      <div class="drawer-footer-actions"><details id="drawer-actions" class="drawer-actions"><summary>Más acciones</summary><button type="button" onclick="deleteCurrentUda()" class="btn btn-text-danger">Eliminar asignación</button></details><div class="row-btns"><button onclick="closeDrawer()" class="btn btn-line">Cerrar</button><button onclick="saveDrawerChanges()" class="btn btn-primary">Guardar cambios</button></div></div>
+    </div>
+  </aside>
+
+  <!-- MODAL NUEVA UDA -->
+  <div id="newModal" class="modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Nueva UDA</h3>
+        <button onclick="closeNewUdaModal()" class="x" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="mf"><label for="new-code">Código de la UDA</label><input type="text" id="new-code"></div>
+      <div class="g2">
+        <div class="mf"><label for="new-cr">CR *</label><input type="text" id="new-cr" maxlength="30" required></div>
+        <div class="mf"><label for="new-os">OS</label><input type="text" id="new-os" maxlength="100"></div>
+      </div>
+      <div class="mf"><label for="new-suc">Sucursal</label><input type="text" id="new-suc"></div>
+      <div class="mf"><label for="new-direccion">Dirección</label><input type="text" id="new-direccion" maxlength="1000"></div>
+      <div class="mf"><label for="new-desc">Descripción del trabajo</label><input type="text" id="new-desc"></div>
+      <div class="g2">
+        <div class="mf"><label for="new-region">Estado</label>
+          <select id="new-region">
+          </select>
+        </div>
+        <div class="mf"><label for="new-fasig">Llegada del correo</label><input type="date" id="new-fasig"></div>
+      </div>
+      <fieldset class="new-uda-deadlines"><legend>Plazos iniciales</legend>
+        <div class="g2">
+          <label class="deadline-indefinite"><input type="checkbox" id="new-sla-cert-indefinite"><span>Certificación: sin plazo definido</span></label>
+          <label class="deadline-indefinite"><input type="checkbox" id="new-sla-exec-indefinite"><span>Obra: sin plazo definido</span></label>
+          <label class="deadline-indefinite"><input type="checkbox" id="new-sla-close-indefinite"><span>Cierre: sin plazo definido</span></label>
+          <label class="deadline-indefinite"><input type="checkbox" id="new-sla-pay-indefinite"><span>Pago: sin plazo definido</span></label>
+        </div>
+        <p class="hint" id="new-deadlines-access"></p>
+      </fieldset>
+      <div class="modal-foot">
+        <button onclick="closeNewUdaModal()" class="btn btn-line">Cancelar</button>
+        <button onclick="createUda()" class="btn btn-primary">Crear UDA</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL NUEVO GASTO -->
+  <div id="gastoModal" class="modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Capturar gasto</h3>
+        <button onclick="closeGastoModal()" class="x" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="mf uda-combo" id="uda-combo-wrap">
+        <label for="gasto-uda-search">Asignación (UDA)</label>
+        <div class="uda-combo-input-wrap">
+          <input type="text" id="gasto-uda-search" placeholder="Buscar…" autocomplete="off" oninput="filterGastoUdaCombo()" onfocus="openGastoUdaCombo()">
+          <button type="button" class="uda-combo-btn" onclick="toggleGastoUdaCombo()" title="Ver lista completa"><i class="fa-solid fa-chevron-down"></i></button>
+        </div>
+        <input type="hidden" id="gasto-uda">
+        <div id="gasto-uda-list" class="uda-combo-list hidden"></div>
+      </div>
+      <div class="g2">
+        <div class="mf"><label for="gasto-suc">Sucursal y trabajo asignado</label><input type="text" id="gasto-suc" readonly style="background:var(--paper)"></div>
+        <div class="mf"><label for="gasto-cat">Categoría</label>
+          <select id="gasto-cat">
+            <option>Proveedor</option>
+            <option>Herramienta y equipo</option>
+            <option>Gastos generales</option>
+            <option>Materiales</option>
+            <option>Viáticos</option>
+            <option>Vuelos</option>
+            <option>Transporte</option>
+            <option>Otros</option>
+          </select>
+        </div>
+      </div>
+      <div class="g2">
+        <div class="mf"><label for="gasto-fecha">Fecha</label><input type="date" id="gasto-fecha"></div>
+        <div class="mf"><label for="gasto-monto">Monto ($ MXN)</label><input type="number" step="0.01" id="gasto-monto"></div>
+      </div>
+      <div class="mf"><label for="gasto-concepto">Concepto</label><input type="text" id="gasto-concepto"></div>
+      <div class="g2">
+        <div class="mf"><label for="gasto-folio">Folio / Ticket</label><input type="text" id="gasto-folio"></div>
+        <div class="mf"><label for="gasto-comercio">Comercio / Proveedor</label><input type="text" id="gasto-comercio"></div>
+      </div>
+      <div class="modal-foot">
+        <button onclick="closeGastoModal()" class="btn btn-line">Cancelar</button>
+        <button onclick="saveNewGasto()" class="btn btn-primary">Guardar gasto</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CAMBIAR CONTRASEÑA -->
+  <div id="changePassModal" class="modal">
+    <div class="modal-card" style="max-width:440px">
+      <div class="modal-head">
+        <h3>Cambiar contraseña</h3>
+        <button onclick="closeChangePassModal()" class="x" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <p class="hint">Actualiza la contraseña para el usuario <b id="cp-target-user" style="color:var(--ink)"></b>.</p>
+      <div class="mf">
+        <label for="cp-new-pass">Nueva contraseña</label>
+        <div class="pw">
+          <input type="password" id="cp-new-pass" required autocomplete="new-password">
+          <button type="button" class="eye" onclick="togglePassField('cp-new-pass', this)">Mostrar</button>
+        </div>
+      </div>
+      <div class="mf">
+        <label for="cp-confirm-pass">Confirmar nueva contraseña</label>
+        <div class="pw">
+          <input type="password" id="cp-confirm-pass" required autocomplete="new-password">
+          <button type="button" class="eye" onclick="togglePassField('cp-confirm-pass', this)">Mostrar</button>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button onclick="closeChangePassModal()" class="btn btn-line">Cancelar</button>
+        <button onclick="submitChangePassword()" class="btn btn-primary"><i class="fa-solid fa-key"></i> Actualizar contraseña</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL AJUSTES -->
+  <div id="settingsModal" class="modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Ajustes</h3>
+        <button onclick="closeSettings()" class="x" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div class="block"><h4>Estados</h4><div id="state-editor"><label for="additional-state">Agregar estado</label><div class="row-btns"><select id="additional-state"></select><button class="btn btn-line" onclick="addCatalogState()">Agregar estado</button></div></div><p id="states-status" role="status"></p></div>
+      <div class="block">
+        <h4>Plazos por defecto</h4>
+        <div class="sla-grid">
+          <div class="mf"><label for="globalSlaCert">Certificación (días)</label><input type="number" id="globalSlaCert" value="7" min="1" max="60" onchange="updateGlobalSLAs()"></div>
+          <div class="mf"><label for="globalSlaExec">Obra (días)</label><input type="number" id="globalSlaExec" value="15" min="1" max="90" onchange="updateGlobalSLAs()"></div>
+          <div class="mf"><label for="globalSlaPay">Pago (días)</label><input type="number" id="globalSlaPay" value="120" min="1" max="365" onchange="updateGlobalSLAs()"></div>
+        </div>
+      </div>
+
+      <div class="block">
+        <h4>Usuarios</h4>
+        <div id="settings-user-list" class="user-list"></div>
+        <div id="new-user-section"><h4>Crear usuario</h4>
+        <div class="g2">
+          <div class="mf"><label for="new-user-name">Usuario</label><input type="text" id="new-user-name" autocomplete="off"></div>
+          <div class="mf"><label for="new-user-pass">Contraseña</label><input type="password" id="new-user-pass" autocomplete="new-password"></div>
+        </div>
+        <input id="new-user-is-provider" type="checkbox" class="hidden" onchange="toggleNewUserProviderMode(false)">
+        <div class="row-btns" style="margin-top:6px">
+          <button type="button" onclick="addNewAppUser()" class="btn btn-primary"><i class="fa-solid fa-plus"></i> Crear usuario</button>
+          <button type="button" id="btn-top-prov-quick" onclick="toggleNewUserProviderMode(true)" class="btn btn-line btn-prov-preset" aria-pressed="false">
+            <i class="fa-solid fa-key"></i> Acceso proveedor
+          </button>
+        </div>
+        <div id="new-user-provider-wrap" class="prov-quick-submenu hidden" style="margin-top:10px">
+          <div class="prov-qs-head">
+            <strong>Vincular con nombre del proveedor</strong>
+            <span>No distingue mayúsculas, minúsculas ni acentos (ej. "euken" detecta "EUKEN", "Euken", etc.)</span>
+          </div>
+          <div class="prov-qs-row">
+            <input type="text" id="new-user-provider-name" list="list-proveedores" autocomplete="off" placeholder="Escribe el proveedor (ej. euken)" oninput="updateTopProviderPreview()">
+          </div>
+          <div id="new-user-provider-match" class="prov-qs-match" data-hit="0"></div>
+        </div>
+        <label class="permission-item" style="margin-top:8px"><input id="new-user-enabled" type="checkbox" checked>Puede iniciar sesión</label>
+        <details class="account-permissions" id="new-user-perms-details"><summary>Permisos iniciales</summary><div id="new-user-permissions"></div></details>
+        <p id="new-user-status" role="status"></p></div>
+      </div>
+
+      <div class="block hidden" id="admin-drive-block">
+        <h4>Evidencias en sitio · Carpeta automática en Google Drive</h4>
+        <p class="hint" style="margin-top:0">Conecta tu puente de Google Apps Script para que las fotos tomadas por técnicos/proveedores creen solas una carpeta por asignación en tu Google Drive.</p>
+        <div class="mf">
+          <label for="drive-webhook-url">URL de Aplicación Web (Google Apps Script)</label>
+          <input type="url" id="drive-webhook-url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
+        </div>
+        <div class="mf">
+          <label for="drive-webhook-secret">Clave secreta del puente</label>
+          <input type="password" id="drive-webhook-secret" autocomplete="off" placeholder="Se generará automáticamente o escribe una clave">
+        </div>
+        <div class="row-btns">
+          <button type="button" class="btn btn-line" onclick="copyGoogleAppsScriptTemplate()"><i class="fa-regular fa-copy"></i> Copiar código Apps Script</button>
+          <button type="button" class="btn btn-primary" id="btn-save-drive-cfg" onclick="saveAndTestAdminDriveConfig()"><i class="fa-solid fa-cloud-arrow-up"></i> Guardar y probar Drive</button>
+        </div>
+        <p id="drive-cfg-status" class="hint" role="status"></p>
+      </div>
+
+      <div class="block">
+        <h4>Historial de cambios</h4><button class="btn btn-line" onclick="openHistory()">Ver historial</button></div><div class="block"><h4>Respaldo</h4>
+        <div class="row-btns">
+          <button onclick="exportJSON()" class="btn btn-line"><i class="fa-solid fa-download"></i> Descargar respaldo JSON</button>
+          <label class="btn btn-line" style="cursor:pointer"><i class="fa-solid fa-plus"></i> Restaurar respaldo JSON<input type="file" accept=".json" onchange="importJSON(event)" style="display:none"></label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<div id="historyModal" class="modal" aria-label="Historial de cambios"><div class="modal-card history-card"><div class="modal-head"><h3>Historial de cambios</h3><button class="x" onclick="closeHistory()" aria-label="Cerrar historial">×</button></div><p class="hint">Las fechas se muestran en horario de Tijuana. Recuperar afecta únicamente los registros del cambio seleccionado.</p><p id="history-status" role="status"></p><div id="history-list"></div><button id="history-more" class="btn btn-line" onclick="loadHistory()">Cargar más cambios</button></div></div>
+<div id="conflictModal" class="modal" aria-label="Comparar cambios"><div class="modal-card history-card"><div class="modal-head"><h3>Comparar cambios</h3><button class="x" onclick="closeConflict()" aria-label="Cerrar comparación">×</button></div><p class="hint">Revisa qué versión conservar en cada registro. Puedes descargar tu borrador antes de decidir.</p><button class="btn btn-line" onclick="downloadDraft()">Descargar mi borrador</button><div id="conflict-list"></div><div class="modal-foot"><button class="btn btn-line" onclick="closeConflict()">Volver</button><button class="btn btn-primary" onclick="applyConflictChoices()">Aplicar selección</button></div></div></div>
+<div id="expenseConfirmModal" class="modal" aria-label="Confirmar eliminación de gasto"><div class="modal-card" style="max-width:440px"><div class="modal-head"><h3>Eliminar gasto</h3></div><p>Se eliminará el gasto y se recalculará el costo de la asignación. La versión anterior permanecerá en el historial.</p><div class="modal-foot"><button class="btn btn-line" onclick="finishExpenseConfirmation(false)">Conservar gasto</button><button class="btn btn-primary" onclick="finishExpenseConfirmation(true)">Eliminar gasto</button></div></div></div>
+<div id="proposalModal" class="modal" aria-label="Vista previa de propuesta de contratación">
+  <div class="modal-card proposal-modal-card">
+    <div class="modal-head no-print">
+      <h3>Vista previa · Propuesta de Contratación de Cuadrilla</h3>
+      <div class="row-btns" style="margin:0">
+        <button type="button" class="btn btn-line" onclick="closeProposalModal()">Cerrar</button>
+        <button type="button" class="btn btn-primary" onclick="printProposalSheet()"><i class="fa-solid fa-download"></i> Imprimir / Guardar en PDF</button>
+      </div>
+    </div>
+    <div id="proposal-sheet" class="proposal-sheet"></div>
+  </div>
+</div>
+
+<div id="mantoLevModal" class="modal" aria-label="Agendar levantamiento Manto" onclick="if(event.target===this)closeMantoLevModal()">
+  <div class="modal-card" style="max-width:520px">
+    <div class="modal-head">
+      <h3 id="mlev-modal-title">Agendar levantamiento</h3>
+      <button type="button" class="x" onclick="closeMantoLevModal()" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="mf">
+      <label for="mlev-cliente">Cliente *</label>
+      <input type="text" id="mlev-cliente" maxlength="180" placeholder="Ej. Restaurante La Costa / Plaza Río" autocomplete="off">
+    </div>
+    <div class="g2">
+      <div class="mf">
+        <label for="mlev-fecha">Fecha *</label>
+        <input type="date" id="mlev-fecha">
+      </div>
+      <div class="mf">
+        <label for="mlev-hora">Hora</label>
+        <input type="time" id="mlev-hora">
+      </div>
+    </div>
+    <div class="mf">
+      <div class="dir-label-row">
+        <label for="mlev-direccion">Dirección</label>
+        <a id="btn-mlev-maps" href="#" target="_blank" rel="noopener noreferrer" class="dir-maps-link is-disabled" onclick="if(this.classList.contains('is-disabled')){event.preventDefault();return false;}">
+          <i class="fa-solid fa-location-dot"></i> Abrir en Maps
+        </a>
+      </div>
+      <input type="text" id="mlev-direccion" maxlength="600" placeholder="Pega la dirección de Google Maps" oninput="syncMantoLevMapsBtn()">
+    </div>
+    <div class="mf">
+      <label for="mlev-desc">Descripción de lo que se hará</label>
+      <textarea id="mlev-desc" rows="3" maxlength="1500" placeholder="Ej. Levantamiento para cotizar mantenimiento preventivo de equipos de cocina y refrigeración…"></textarea>
+    </div>
+    <p id="mlev-status" class="hint" role="status"></p>
+    <div class="modal-foot" style="justify-content:space-between">
+      <button type="button" id="btn-mlev-delete" class="btn btn-text-danger hidden" onclick="deleteMantoLev()">Eliminar</button>
+      <div class="row-btns" style="margin:0;margin-left:auto">
+        <button type="button" class="btn btn-line" onclick="closeMantoLevModal()">Cancelar</button>
+        <button type="button" id="btn-mlev-save" class="btn btn-primary" onclick="saveMantoLev()">Guardar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="evLightboxModal" class="modal" aria-label="Vista ampliada de evidencia" onclick="if(event.target===this)closeEvidenciaLightbox()">
+  <div class="modal-card ev-lb-card">
+    <div class="modal-head">
+      <h3>Evidencia fotográfica</h3>
+      <div class="row-btns" style="margin:0">
+        <a id="ev-lb-open-drive" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-line btn-xs hidden" style="color:#fff">Ver en Drive</a>
+        <button type="button" class="x" onclick="closeEvidenciaLightbox()" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+    </div>
+    <div class="ev-lb-body">
+      <img id="ev-lb-img" alt="Fotografía de evidencia">
+      <p id="ev-lb-caption" class="hint"></p>
+    </div>
+  </div>
+</div>
+
+<div id="cmdModal" class="modal ent-cmd-modal" aria-label="Búsqueda rápida y comandos" onclick="if(event.target===this)closeCommandPalette()">
+  <div class="ent-cmd-card" role="dialog" aria-modal="true">
+    <div class="ent-cmd-search">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input type="text" id="ent-cmd-input" placeholder="Buscar…" autocomplete="off" spellcheck="false">
+      <kbd>ESC</kbd>
+    </div>
+    <div id="ent-cmd-results" class="ent-cmd-results"></div>
+    <div class="ent-cmd-foot">
+      <span><kbd>↑</kbd><kbd>↓</kbd> navegar</span>
+      <span><kbd>↵</kbd> abrir</span>
+      <span><kbd>Ctrl B</kbd> contraer menú</span>
+    </div>
+  </div>
+</div>
+</div>
+<script src="/vendor/purify.min.js" defer></script>
+<script src="/sanitize.js?v=20261217d" defer></script>
+<script src="/app.js?v=20261217d" defer></script>
+<script src="/cloud.js?v=20261216f" defer></script>
+<script src="/permissions-ui.js?v=20261217c" defer></script>
+<script src="/documents.js" defer></script>
+<script src="/drawer-flow.js" defer></script>
+<script src="/search-ui.js" defer></script>
+<script src="/view-prefs.js" defer></script>
+<script src="/proyecciones-extra.js" defer></script>
+<script src="/calendario.js?v=20261217a" defer></script>
+<script src="/mobile-ui.js?v=20261215f" defer></script>
+<script src="/mini-zip.js?v=20261215f" defer></script>
+<script src="/fotos-ia.js?v=20261215r" defer></script>
+<script src="/manto.js?v=20261216f" defer></script>
+<script src="/manto-calendario.js?v=20261217d" defer></script>
+<script src="/evidencias.js?v=20261217b" defer></script>
+<script src="/enterprise-ui.js?v=20261217a" defer></script>
+</body>
+</html>
