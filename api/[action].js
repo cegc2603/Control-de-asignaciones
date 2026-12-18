@@ -1049,6 +1049,64 @@ async function handleMantoLevantamientos(req, res, session) {
  return res.status(200).json({ ok: true, items: nextItems });
 }
 
+
+async function handleGastosDriveUpload(req, res, session) {
+ const ctx = await fetchSessionAndSysConfig(session);
+ if (!ctx.ok) return res.status(ctx.status).json({ error: ctx.error });
+ const account = enrichAccountInfo(ctx.account, ctx.config);
+ if (account.isProvider) {
+  return res.status(403).json({ error: 'Módulo de gastos no habilitado para cuentas de proveedor.' });
+ }
+
+ const webhookUrl = String(process.env.GDRIVE_WEBHOOK_URL || '').trim();
+ const webhookToken = String(process.env.GDRIVE_WEBHOOK_TOKEN || '').trim();
+ if (!webhookUrl || !webhookToken) {
+  return res.status(500).json({
+   error: 'Faltan GDRIVE_WEBHOOK_URL o GDRIVE_WEBHOOK_TOKEN en Vercel (Environment Variables).'
+  });
+ }
+
+ const body = req.body || {};
+ const asignacion = String(body.asignacion || 'SIN_ASIGNACION').trim().slice(0, 120);
+ const gastoNombre = String(body.gastoNombre || body.concepto || 'gasto').trim().slice(0, 120);
+ const gastoId = String(body.gastoId || '').trim().slice(0, 80);
+ const files = Array.isArray(body.files) ? body.files.slice(0, 10) : [];
+ if (!files.length) {
+  return res.status(400).json({ error: 'No se recibieron imágenes para subir.' });
+ }
+
+ try {
+  const r = await fetch(webhookUrl, {
+   method: 'POST',
+   headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+   redirect: 'follow',
+   body: JSON.stringify({
+    token: webhookToken,
+    tipo: 'gasto',
+    asignacion,
+    gastoId,
+    gastoNombre,
+    files: files.map(f => ({
+     mimeType: String(f.mimeType || 'image/jpeg'),
+     base64: String(f.base64 || '').replace(/^data:[^;]+;base64,/, '').trim()
+    })).filter(f => f.base64)
+   }),
+   signal: AbortSignal.timeout(30000)
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || d.ok === false) {
+   return res.status(502).json({ error: d.error || 'Error al subir evidencia a Google Drive.' });
+  }
+  return res.status(200).json({
+   ok: true,
+   folderId: d.folderId || '',
+   files: Array.isArray(d.files) ? d.files : []
+  });
+ } catch (err) {
+  return res.status(502).json({ error: err?.message || 'Error de conexión con Google Drive.' });
+ }
+}
+
 export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
  res.setHeader('X-Content-Type-Options','nosniff');
@@ -1062,6 +1120,7 @@ export default async function handler(req,res){
  if(action==='provider-photos-list')return handleProviderPhotos(req,res,session,'list');
  if(action==='provider-photo-upload')return handleProviderPhotos(req,res,session,'upload');
  if(action==='manto-levantamientos')return handleMantoLevantamientos(req,res,session);
+ if(action==='gastos-drive-upload')return handleGastosDriveUpload(req,res,session);
 
  // Bloquear IA a cuentas de proveedor verificando su perfil primero
  if(['classify-photos','manto-classify','manto-consolidate'].includes(action)){
