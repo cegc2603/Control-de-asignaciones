@@ -1072,7 +1072,21 @@ async function handleGastosDriveUpload(req, res, session) {
  const gastoId = String(body.gastoId || '').trim().slice(0, 80);
  const files = Array.isArray(body.files) ? body.files.slice(0, 10) : [];
  if (!files.length) {
-  return res.status(400).json({ error: 'No se recibieron imágenes para subir.' });
+  return res.status(400).json({ error: 'No se recibieron archivos para subir.' });
+ }
+
+ const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
+ const prepared = files.map(f => {
+  const rawMime = String(f.mimeType || '').toLowerCase().trim();
+  const name = String(f.name || '').trim().slice(0, 120);
+  const isPdf = rawMime === 'application/pdf' || /\.pdf$/i.test(name);
+  const mimeType = isPdf ? 'application/pdf' : (allowedTypes.has(rawMime) ? rawMime : 'image/jpeg');
+  const base64 = String(f.base64 || '').replace(/^data:[^;]+;base64,/, '').trim();
+  return { name, mimeType, base64 };
+ }).filter(f => f.base64);
+
+ if (!prepared.length) {
+  return res.status(400).json({ error: 'Los archivos enviados están vacíos o no son válidos.' });
  }
 
  try {
@@ -1086,10 +1100,7 @@ async function handleGastosDriveUpload(req, res, session) {
     asignacion,
     gastoId,
     gastoNombre,
-    files: files.map(f => ({
-     mimeType: String(f.mimeType || 'image/jpeg'),
-     base64: String(f.base64 || '').replace(/^data:[^;]+;base64,/, '').trim()
-    })).filter(f => f.base64)
+    files: prepared
    }),
    signal: AbortSignal.timeout(30000)
   });
