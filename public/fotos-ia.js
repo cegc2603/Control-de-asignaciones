@@ -19,7 +19,7 @@
 
   var COMBINAR_CON_MANUALES = true;
   var MAX_MANUALES_PARA_COMBINAR = 4;
-  var TAMANO_LOTE = 8;
+  var TAMANO_LOTE = 10;
   var PAUSA_ENTRE_LOTES_MS = 3500;
   var MAX_REINTENTOS = 4;
   var UMBRAL_DUPLICADO_LOCAL = 16;
@@ -76,7 +76,23 @@
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
   }
-  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  var activeSleepTimer = null;
+  var activeSleepResolve = null;
+  function sleep(ms) {
+    return new Promise(function (r) {
+      if (state.abortRequested) { r(); return; }
+      activeSleepResolve = r;
+      activeSleepTimer = setTimeout(function () {
+        activeSleepTimer = null;
+        activeSleepResolve = null;
+        r();
+      }, ms);
+    });
+  }
+  function cancelActiveSleep() {
+    if (activeSleepTimer) { clearTimeout(activeSleepTimer); activeSleepTimer = null; }
+    if (activeSleepResolve) { var fn = activeSleepResolve; activeSleepResolve = null; fn(); }
+  }
 
   function sanitizeFilenamePart(str) {
     return String(str || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -1202,12 +1218,16 @@
             var tempKey = getTempApiKey();
             if (tempKey) headers['x-gemini-key'] = tempKey;
 
+            var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            state.abortController = ctrl;
             var resp = await fetch('/api/classify-photos', {
               method: 'POST',
               headers: headers,
               credentials: 'same-origin',
-              body: JSON.stringify({ catalog: hasCatalog ? state.catalog : {}, photos: payloadPhotos, model: cfg.modelo })
+              signal: ctrl ? ctrl.signal : undefined,
+              body: JSON.stringify({ catalog: hasCatalog ? state.catalog : {}, photos: payloadPhotos, model: cfg.modelo, batchIndex: li })
             });
+            state.abortController = null;
             var data = await resp.json().catch(function () { return {}; });
 
             if (!resp.ok) {
@@ -1227,8 +1247,12 @@
             }
 
             resultados = Array.isArray(data.resultados) ? data.resultados : [];
+            state.detectedTotalKeys = parseInt(data.totalKeys, 10) || 1;
+            state.lastKeySlot = parseInt(data.keySlot, 10) || 1;
             break;
           } catch (err) {
+            state.abortController = null;
+            if (state.abortRequested || (err && err.name === 'AbortError')) break;
             lastError = err.message || 'Error de red';
             if (/GEMINI_API_KEY|Configura/.test(lastError)) {
               state.running = false;
@@ -1245,6 +1269,10 @@
           }
         }
 
+        if (state.abortRequested) {
+          setStatus('Análisis detenido. Todo lo analizado hasta aquí quedó guardado en memoria.', true);
+          break;
+        }
         if (!resultados) {
           fallidas += lote.length;
           setStatus('Aviso: un lote falló (' + lastError + '). Continuando…', true);
@@ -1302,8 +1330,14 @@
         renderFotosIaGrid();
 
         if (li < totalLotes - 1 && !state.abortRequested) {
-          setProgress(Math.round(((li + 1) / totalLotes) * 100), 'Pausa breve entre lotes…');
-          await sleep(PAUSA_ENTRE_LOTES_MS);
+          var pauseMs = (state.detectedTotalKeys && state.detectedTotalKeys >= 2)
+            ? Math.max(400, Math.round(PAUSA_ENTRE_LOTES_MS / Math.min(4, state.detectedTotalKeys)))
+            : PAUSA_ENTRE_LOTES_MS;
+          var keyTag = (state.detectedTotalKeys && state.detectedTotalKeys > 1)
+            ? (' · Key ' + state.lastKeySlot + '/' + state.detectedTotalKeys)
+            : '';
+          setProgress(Math.round(((li + 1) / totalLotes) * 100), 'Lote ' + (li + 1) + '/' + totalLotes + ' listo' + keyTag + '…');
+          await sleep(pauseMs);
         }
       }
 
@@ -1317,6 +1351,8 @@
         );
       }
     } finally {
+      state.abortController = null;
+      cancelActiveSleep();
       state.running = false;
       updateActionButtons();
       renderFotosIaSummary();
@@ -1324,7 +1360,14 @@
     }
   };
 
-  window.stopFotosIaClassification = function () { state.abortRequested = true; };
+  window.stopFotosIaClassification = function () {
+    state.abortRequested = true;
+    try { if (state.abortController) state.abortController.abort(); } catch (e) {}
+    state.abortController = null;
+    cancelActiveSleep();
+    setProgress(null);
+    setStatus('Análisis detenido. Todo lo analizado hasta aquí quedó guardado en memoria.', true);
+  };
 
   window.clearFotosIaCache = function () {
     if (!confirm('¿Borrar la memoria de clasificación IA de esta UDA?')) return;
@@ -2183,6 +2226,8 @@
       setProgress(null);
       setStatus('Error al generar Excel: ' + (err.message || err), true);
     } finally {
+      state.abortController = null;
+      cancelActiveSleep();
       state.running = false;
       updateActionButtons();
     }
@@ -2463,6 +2508,8 @@
       setProgress(null);
       setStatus('Error al generar PowerPoint: ' + (err.message || err), true);
     } finally {
+      state.abortController = null;
+      cancelActiveSleep();
       state.running = false;
       updateActionButtons();
     }
@@ -2779,12 +2826,16 @@
         var tempKey = getTempApiKey();
         if (tempKey) headers['x-gemini-key'] = tempKey;
 
+        var ctrl2 = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        state.abortController = ctrl2;
         var resp = await fetch('/api/classify-photos', {
           method: 'POST',
           headers: headers,
           credentials: 'same-origin',
-          body: JSON.stringify({ catalog: candidateCatalog, photos: payloadPhotos, model: cfg.modelo })
+          signal: ctrl2 ? ctrl2.signal : undefined,
+          body: JSON.stringify({ catalog: candidateCatalog, photos: payloadPhotos, model: cfg.modelo, batchIndex: li })
         });
+        state.abortController = null;
         var data = await resp.json().catch(function () { return {}; });
         if (!resp.ok) {
           if (data.code === 'MISSING_GEMINI_KEY') {
@@ -2825,6 +2876,8 @@
       setProgress(null);
       setStatus('Error al buscar adicionales: ' + (err.message || err), true);
     } finally {
+      state.abortController = null;
+      cancelActiveSleep();
       state.running = false;
       updateActionButtons();
     }

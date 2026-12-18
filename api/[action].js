@@ -35,28 +35,92 @@ const PHOTO_RESPONSE_SCHEMA = {
  required: ['resultados']
 };
 
-async function handleClassifyPhotos(req, res, session) {
+let geminiRoundRobinSeq = 0;
+
+function splitKeyList(raw) {
+ return String(raw || '')
+  .split(/[\s,;]+/)
+  .map(s => s.trim())
+  .filter(s => s && s !== 'TU_API_KEY_AQUI' && s.length >= 20);
+}
+
+function collectGeminiKeys(req, scope = 'fotos') {
+ const out = [];
+ const seen = new Set();
+ const addAll = raw => {
+  for (const k of splitKeyList(raw)) {
+   if (!seen.has(k)) { seen.add(k); out.push(k); }
+  }
+ };
+
+ if (scope === 'manto') {
+  addAll(req.headers['x-manto-gemini-key']);
+  addAll(process.env.GEMINI_API_KEY_MANTO);
+  addAll(process.env.GEMINI_API_KEYS_MANTO);
+  for (let i = 1; i <= 8; i++) addAll(process.env[`GEMINI_API_KEY_MANTO_${i}`]);
+  if (!out.length) {
+   addAll(process.env.GEMINI_API_KEY);
+   addAll(process.env.GEMINI_API_KEYS);
+   for (let i = 1; i <= 8; i++) addAll(process.env[`GEMINI_API_KEY_${i}`]);
+  }
+ } else {
+  addAll(req.headers['x-gemini-key']);
+  addAll(process.env.GEMINI_API_KEY);
+  addAll(process.env.GEMINI_API_KEYS);
+  for (let i = 1; i <= 8; i++) addAll(process.env[`GEMINI_API_KEY_${i}`]);
+ }
+ return out;
+}
+
+async function callGeminiWithKeyRotation({ keys, batchIndex, url, payload, timeoutMs = 55000 }) {
+ const totalKeys = keys.length;
+ const baseIdx = Number.isInteger(batchIndex) && batchIndex >= 0
+  ? (batchIndex % totalKeys)
+  : ((geminiRoundRobinSeq++) % totalKeys);
+
+ let lastStatus = 502;
+ let lastData = {};
+
+ for (let attempt = 0; attempt < totalKeys; attempt++) {
+  const slotIdx = (baseIdx + attempt) % totalKeys;
+  const activeKey = keys[slotIdx];
+  const gRes = await fetch(url, {
+   method: 'POST',
+   headers: { 'Content-Type': 'application/json', 'x-goog-api-key': activeKey },
+   body: JSON.stringify(payload),
+   signal: AbortSignal.timeout(timeoutMs)
+  });
+
+  const gData = await gRes.json().catch(() => ({}));
+  if (gRes.ok) {
+   return { ok: true, status: 200, data: gData, keySlot: slotIdx + 1, totalKeys };
+  }
+
+  lastStatus = gRes.status;
+  lastData = gData;
+
+  const canFailover = [429, 500, 502, 503, 504].includes(gRes.status) ||
+   (gRes.status === 403 && /quota|rate|limit|overload/i.test(String(gData?.error?.message || '')));
+
+  if (!canFailover || attempt >= totalKeys - 1) {
+   break;
+  }
+ }
+
+ return { ok: false, status: lastStatus, data: lastData, keySlot: (baseIdx % totalKeys) + 1, totalKeys };
+}
+
+async function handleClassifyPhotos(req, res, session, authVerified = false) {
  if (!session) return res.status(401).json({ error: 'Inicia sesión para usar Fotos IA.' });
 
- try {
-  const authRes = await fetch(EDGE_URL, {
-   method: 'POST',
-   headers: { 'Content-Type': 'application/json' },
-   body: JSON.stringify({ action: 'session', payload: {}, session }),
-   signal: AbortSignal.timeout(12000)
-  });
-  const authData = await authRes.json();
-  if (!authRes.ok || authData.error || authData.enabled === false) {
-   return res.status(401).json({ error: 'Tu sesión expiró. Recarga e inicia sesión nuevamente.' });
-  }
- } catch {
-  return res.status(502).json({ error: 'No se pudo verificar tu sesión con el servidor.' });
+ if (!authVerified) {
+  const auth = await verifySessionOnly(session);
+  if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
  }
 
  const body = req.body || {};
- const headerKey = String(req.headers['x-gemini-key'] || '').trim();
- const apiKey = String(process.env.GEMINI_API_KEY || headerKey || '').trim();
- if (!apiKey || apiKey === 'TU_API_KEY_AQUI') {
+ const keys = collectGeminiKeys(req, 'fotos');
+ if (!keys.length) {
   return res.status(400).json({
    code: 'MISSING_GEMINI_KEY',
    error: 'Configura GEMINI_API_KEY en Vercel (Settings → Environment Variables) o pégala temporalmente en el panel de Fotos IA.'
@@ -64,7 +128,9 @@ async function handleClassifyPhotos(req, res, session) {
  }
 
  const catalog = (body.catalog && typeof body.catalog === 'object' && !Array.isArray(body.catalog)) ? body.catalog : {};
- const catalogEntries = Object.entries(catalog).slice(0, 250);
+ const catalogEntries = Object.entries(catalog)
+  .sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'es'))
+  .slice(0, 250);
  const photos = body.photos;
  if (!Array.isArray(photos) || photos.length < 1 || photos.length > 12) {
   return res.status(400).json({ error: 'Cada lote debe incluir entre 1 y 12 fotos.' });
@@ -73,9 +139,9 @@ async function handleClassifyPhotos(req, res, session) {
  let bloqueCatalogo = '';
  if (catalogEntries.length > 0) {
   const textoCatalogo = catalogEntries
-   .map(([k, v]) => `- CLAVE '${String(k).slice(0, 80)}': ${String(v).slice(0, 500)}`)
+   .map(([k, v]) => `- CLAVE '${String(k).slice(0, 80)}': ${String(v).slice(0, 1200)}`)
    .join('\n');
-  bloqueCatalogo = `Clasifica cada una de las siguientes ${photos.length} imágenes en TODOS los conceptos de esta lista que la foto pueda defender visualmente:
+  bloqueCatalogo = `Clasifica cada imagen recibida en TODOS los conceptos de esta lista que la foto pueda defender visualmente:
 
 ${textoCatalogo}
 
@@ -88,11 +154,11 @@ ${textoCatalogo}
   - 60 a 84: Visible y defendible (en segundo plano o toma abierta).
   - Menor a 60: Dudoso o poco visible.`;
  } else {
-  bloqueCatalogo = `Analiza las siguientes ${photos.length} imágenes para armar un reporte fotográfico de obra.
+  bloqueCatalogo = `Analiza las imágenes recibidas para armar un reporte fotográfico de obra.
 No hay catálogo de conceptos en esta pasada, así que deja 'asignaciones' como lista vacía [].`;
  }
 
- const prompt = `Eres un ingeniero residente de obra revisando evidencia fotográfica de remodelación y mantenimiento en sucursales bancarias BBVA.
+ const systemPrompt = `Eres un ingeniero residente de obra revisando evidencia fotográfica de remodelación y mantenimiento en sucursales bancarias BBVA.
 ${bloqueCatalogo}
 
 Reglas obligatorias para TODAS las fotos:
@@ -104,7 +170,7 @@ Reglas obligatorias para TODAS las fotos:
 - Si 'es_evidencia_obra' es False, deja 'asignaciones' vacía [].
 - Devuelve un resultado por cada archivo usando su nombre exacto.`;
 
- const parts = [{ text: prompt }];
+ const userParts = [{ text: `Evalúa este lote de ${photos.length} fotografía(s) y devuelve el JSON estructurado:` }];
  for (const p of photos) {
   const name = String(p?.name || '').trim();
   const b64 = String(p?.data || '').replace(/^data:[^;]+;base64,/, '').trim();
@@ -112,46 +178,49 @@ Reglas obligatorias para TODAS las fotos:
   if (!name || !b64 || b64.length > 2600000) {
    return res.status(400).json({ error: `Imagen inválida o demasiado grande en el lote: ${name || 'sin nombre'}` });
   }
-  parts.push({ text: `Archivo: ${name}` });
-  parts.push({ inlineData: { mimeType: mime, data: b64 } });
+  userParts.push({ text: `Archivo: ${name}` });
+  userParts.push({ inlineData: { mimeType: mime, data: b64 } });
  }
 
  const allowedModels = new Set(['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite']);
  const reqModel = String(body.model || '').trim();
  const model = allowedModels.has(reqModel) ? reqModel : String(process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+ const batchIndex = Number.isInteger(body.batchIndex) ? body.batchIndex : undefined;
 
  try {
-  const gRes = await fetch(url, {
-   method: 'POST',
-   headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-   body: JSON.stringify({
-    contents: [{ role: 'user', parts }],
+  const out = await callGeminiWithKeyRotation({
+   keys,
+   batchIndex,
+   url,
+   timeoutMs: 55000,
+   payload: {
+    systemInstruction: { parts: [{ text: systemPrompt }] },
+    contents: [{ role: 'user', parts: userParts }],
     generationConfig: {
      temperature: 0.1,
      responseMimeType: 'application/json',
      responseSchema: PHOTO_RESPONSE_SCHEMA
     }
-   }),
-   signal: AbortSignal.timeout(55000)
+   }
   });
 
-  const gData = await gRes.json().catch(() => ({}));
-  if (!gRes.ok) {
-   const rawMsg = gData?.error?.message || `Error HTTP ${gRes.status} de Gemini`;
-   return res.status(gRes.status === 429 || gRes.status === 503 ? gRes.status : 502).json({
+  if (!out.ok) {
+   const rawMsg = out.data?.error?.message || `Error HTTP ${out.status} de Gemini`;
+   return res.status(out.status === 429 || out.status === 503 ? out.status : 502).json({
     error: rawMsg,
-    retryable: [429, 500, 502, 503, 504].includes(gRes.status)
+    retryable: [429, 500, 502, 503, 504].includes(out.status),
+    totalKeys: out.totalKeys
    });
   }
 
-  const textOut = gData?.candidates?.[0]?.content?.parts?.map(x => x.text || '').join('') || '';
+  const textOut = out.data?.candidates?.[0]?.content?.parts?.map(x => x.text || '').join('') || '';
   if (!textOut) {
    return res.status(502).json({ error: 'Gemini no devolvió contenido clasificable para este lote.', retryable: true });
   }
   const parsed = JSON.parse(textOut);
   const resultados = Array.isArray(parsed?.resultados) ? parsed.resultados : [];
-  return res.status(200).json({ resultados, model });
+  return res.status(200).json({ resultados, model, keySlot: out.keySlot, totalKeys: out.totalKeys });
  } catch (err) {
   const isTimeout = ['TimeoutError', 'AbortError'].includes(err?.name);
   return res.status(504).json({
@@ -245,20 +314,17 @@ async function verifySessionOnly(session) {
  }
 }
 
-function getMantoApiKey(req) {
- const headerKey = String(req.headers['x-manto-gemini-key'] || '').trim();
- return String(process.env.GEMINI_API_KEY_MANTO || headerKey || '').trim();
-}
+async function handleMantoClassify(req, res, session, authVerified = false) {
+ if (!authVerified) {
+  const auth = await verifySessionOnly(session);
+  if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+ }
 
-async function handleMantoClassify(req, res, session) {
- const auth = await verifySessionOnly(session);
- if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
-
- const apiKey = getMantoApiKey(req);
- if (!apiKey || apiKey === 'TU_API_KEY_AQUI') {
+ const keys = collectGeminiKeys(req, 'manto');
+ if (!keys.length) {
   return res.status(400).json({
    code: 'MISSING_MANTO_KEY',
-   error: 'Configura GEMINI_API_KEY_MANTO en Vercel (Settings → Environment Variables) o pégala en el campo API Key de Manto.'
+   error: 'Configura GEMINI_API_KEY_MANTO (o GEMINI_API_KEY) en Vercel o pégala en el campo API Key de Manto.'
   });
  }
 
@@ -292,30 +358,30 @@ async function handleMantoClassify(req, res, session) {
  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
  try {
-  const gRes = await fetch(url, {
-   method: 'POST',
-   headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-   body: JSON.stringify({
+  const out = await callGeminiWithKeyRotation({
+   keys,
+   batchIndex: Number.isInteger(body.batchIndex) ? body.batchIndex : undefined,
+   url,
+   timeoutMs: 55000,
+   payload: {
     contents: [{ role: 'user', parts }],
     generationConfig: {
      temperature: 0.1,
      responseMimeType: 'application/json',
      responseSchema: MANTO_CLASSIFY_SCHEMA
     }
-   }),
-   signal: AbortSignal.timeout(55000)
+   }
   });
 
-  const gData = await gRes.json().catch(() => ({}));
-  if (!gRes.ok) {
-   const rawMsg = gData?.error?.message || `Error HTTP ${gRes.status} de Gemini`;
-   return res.status(gRes.status === 429 || gRes.status === 503 ? gRes.status : 502).json({
+  if (!out.ok) {
+   const rawMsg = out.data?.error?.message || `Error HTTP ${out.status} de Gemini`;
+   return res.status(out.status === 429 || out.status === 503 ? out.status : 502).json({
     error: rawMsg,
-    retryable: [429, 500, 502, 503, 504].includes(gRes.status)
+    retryable: [429, 500, 502, 503, 504].includes(out.status)
    });
   }
 
-  const textOut = gData?.candidates?.[0]?.content?.parts?.map(x => x.text || '').join('') || '';
+  const textOut = out.data?.candidates?.[0]?.content?.parts?.map(x => x.text || '').join('') || '';
   if (!textOut) return res.status(502).json({ error: 'Gemini no devolvió respuesta para este lote.', retryable: true });
   const parsed = JSON.parse(textOut);
   return res.status(200).json({ resultados: Array.isArray(parsed?.resultados) ? parsed.resultados : [], model });
@@ -328,15 +394,17 @@ async function handleMantoClassify(req, res, session) {
  }
 }
 
-async function handleMantoConsolidate(req, res, session) {
- const auth = await verifySessionOnly(session);
- if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+async function handleMantoConsolidate(req, res, session, authVerified = false) {
+ if (!authVerified) {
+  const auth = await verifySessionOnly(session);
+  if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+ }
 
- const apiKey = getMantoApiKey(req);
- if (!apiKey || apiKey === 'TU_API_KEY_AQUI') {
+ const keys = collectGeminiKeys(req, 'manto');
+ if (!keys.length) {
   return res.status(400).json({
    code: 'MISSING_MANTO_KEY',
-   error: 'Configura GEMINI_API_KEY_MANTO en Vercel (Settings → Environment Variables) o pégala en el campo API Key de Manto.'
+   error: 'Configura GEMINI_API_KEY_MANTO (o GEMINI_API_KEY) en Vercel o pégala en el campo API Key de Manto.'
   });
  }
 
@@ -359,30 +427,29 @@ async function handleMantoConsolidate(req, res, session) {
  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
  try {
-  const gRes = await fetch(url, {
-   method: 'POST',
-   headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-   body: JSON.stringify({
+  const out = await callGeminiWithKeyRotation({
+   keys,
+   url,
+   timeoutMs: 55000,
+   payload: {
     contents: [{ role: 'user', parts: [{ text: prompt }] }],
     generationConfig: {
      temperature: 0.15,
      responseMimeType: 'application/json',
      responseSchema: MANTO_CONSOLIDATE_SCHEMA
     }
-   }),
-   signal: AbortSignal.timeout(55000)
+   }
   });
 
-  const gData = await gRes.json().catch(() => ({}));
-  if (!gRes.ok) {
-   const rawMsg = gData?.error?.message || `Error HTTP ${gRes.status} de Gemini`;
-   return res.status(gRes.status === 429 || gRes.status === 503 ? gRes.status : 502).json({
+  if (!out.ok) {
+   const rawMsg = out.data?.error?.message || `Error HTTP ${out.status} de Gemini`;
+   return res.status(out.status === 429 || out.status === 503 ? out.status : 502).json({
     error: rawMsg,
-    retryable: [429, 500, 502, 503, 504].includes(gRes.status)
+    retryable: [429, 500, 502, 503, 504].includes(out.status)
    });
   }
 
-  const textOut = gData?.candidates?.[0]?.content?.parts?.map(x => x.text || '').join('') || '';
+  const textOut = out.data?.candidates?.[0]?.content?.parts?.map(x => x.text || '').join('') || '';
   if (!textOut) return res.status(502).json({ error: 'Gemini no devolvió equipos consolidados.', retryable: true });
   const parsed = JSON.parse(textOut);
   return res.status(200).json({ equipos: Array.isArray(parsed?.equipos) ? parsed.equipos : [], model });
@@ -1002,9 +1069,9 @@ export default async function handler(req,res){
   if(!ctx.ok)return res.status(ctx.status).json({error:ctx.error});
   const acc=enrichAccountInfo(ctx.account,ctx.config);
   if(acc.isProvider)return res.status(403).json({error:'Módulo no habilitado para cuentas de proveedor.'});
-  if(action==='classify-photos')return handleClassifyPhotos(req,res,session);
-  if(action==='manto-classify')return handleMantoClassify(req,res,session);
-  if(action==='manto-consolidate')return handleMantoConsolidate(req,res,session);
+  if(action==='classify-photos')return handleClassifyPhotos(req,res,session,true);
+  if(action==='manto-classify')return handleMantoClassify(req,res,session,true);
+  if(action==='manto-consolidate')return handleMantoConsolidate(req,res,session,true);
  }
 
  if(!['login','logout','session','state','save','users','password','user-create','user-delete','patch','history','history-detail','restore','import','export','user-permissions','regions','region-add'].includes(action)){
