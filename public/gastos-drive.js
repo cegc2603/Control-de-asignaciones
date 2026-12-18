@@ -5,15 +5,22 @@
   const MAX_PDF_BYTES = 3 * 1024 * 1024;
   const MAX_BATCH_B64 = 3400000;
 
-  let existingFiles = []; // [{ id, name, viewUrl, mimeType, uploadedAt }]
-  let pendingFiles = [];  // [{ file, name, isPdf, previewUrl }]
+  let existingFiles = [];
+  let pendingFiles = [];
   let lastSavedEvidencias = null;
 
   let previewList = [];
   let previewIndex = 0;
 
+  const SVG_PDF = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h2a1 1 0 0 1 0 2H8v-2zm0 2v2"/><path d="M13 13h1.5a1.5 1.5 0 0 1 0 3H13v-3z"/></svg>';
+  const SVG_IMG = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>';
+
   function $(id) {
     return document.getElementById(id);
+  }
+
+  function esc(str) {
+    return String(str || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
   function isPdfFile(file) {
@@ -32,11 +39,17 @@
     return m ? m[1] : '';
   }
 
+  function formatSize(bytes) {
+    if (!bytes || bytes < 1024) return 'Listo';
+    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
   function setStatus(msg, isError) {
     const el = $('gasto-fotos-status');
     if (!el) return;
     el.textContent = msg || '';
-    el.style.color = isError ? '#b91c1c' : '#475569';
+    el.style.color = isError ? '#b91c1c' : '#64748b';
   }
 
   function updateCount() {
@@ -44,7 +57,7 @@
     if (!el) return;
     const total = existingFiles.length + pendingFiles.length;
     el.textContent = total
-      ? `${total} archivo(s) (${existingFiles.length} en Drive, ${pendingFiles.length} nuevo(s))`
+      ? `${total} archivo(s) (${existingFiles.length} en Drive · ${pendingFiles.length} nuevo(s))`
       : 'Opcional · máx. 10 archivos';
   }
 
@@ -57,7 +70,7 @@
     if (modal) modal.classList.add('open');
   }
 
-  function renderPreviewModal() {
+  async function renderPreviewModal() {
     const item = previewList[previewIndex];
     if (!item) return;
 
@@ -84,25 +97,60 @@
 
     if (!bodyEl) return;
     bodyEl.innerHTML = '';
+    bodyEl.style.overflow = 'auto';
 
-    // Local preview (before uploading)
-    if (item.localUrl) {
-      if (item.isPdf) {
-        const iframe = document.createElement('iframe');
-        iframe.src = item.localUrl;
-        iframe.style.cssText = 'width:100%;height:70vh;border:none;background:#fff';
-        bodyEl.appendChild(iframe);
-      } else {
-        const img = document.createElement('img');
-        img.src = item.localUrl;
-        img.alt = item.name || 'Vista previa';
-        img.style.cssText = 'max-width:100%;max-height:70vh;object-fit:contain';
-        bodyEl.appendChild(img);
+    // 1. Local PDF preview using PDF.js canvas
+    if (item.isPdf && item.file) {
+      bodyEl.innerHTML = '<div style="color:#e2e8f0;padding:28px;text-align:center;font-size:13px">Cargando vista previa del PDF...</div>';
+      try {
+        const pdfjs = await import('/vendor/pdf.min.mjs');
+        pdfjs.GlobalWorkerOptions.workerSrc = '/vendor/pdf.worker.min.mjs';
+        const buf = await item.file.arrayBuffer();
+        const task = pdfjs.getDocument({ data: new Uint8Array(buf), isEvalSupported: false, useWasm: false });
+        const pdf = await task.promise;
+        const page = await pdf.getPage(1);
+        const viewport = page.getViewport({ scale: 1.35 });
+        const canvas = document.createElement('canvas');
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        canvas.style.cssText = 'max-width:100%;height:auto;display:block;margin:12px auto;background:#fff;border-radius:4px;box-shadow:0 4px 20px rgba(0,0,0,.45)';
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+        bodyEl.innerHTML = '';
+        const wrap = document.createElement('div');
+        wrap.style.cssText = 'width:100%;padding:8px;box-sizing:border-box;text-align:center';
+        wrap.appendChild(canvas);
+        if (pdf.numPages > 1) {
+          const note = document.createElement('div');
+          note.style.cssText = 'color:#cbd5e1;font-size:12px;margin-top:6px';
+          note.textContent = `Mostrando página 1 de ${pdf.numPages}`;
+          wrap.appendChild(note);
+        }
+        bodyEl.appendChild(wrap);
+        await task.destroy();
+      } catch (_err) {
+        const blobUrl = URL.createObjectURL(item.file);
+        bodyEl.innerHTML = `
+          <div style="color:#e2e8f0;padding:32px;text-align:center;max-width:420px">
+            <div style="margin-bottom:12px">${SVG_PDF}</div>
+            <div style="font-weight:600;font-size:14px;margin-bottom:8px;word-break:break-all">${esc(item.name)}</div>
+            <p style="font-size:12px;color:#94a3b8;margin:0 0 16px">No se pudo renderizar en línea, pero el PDF está listo para subirse.</p>
+            <a href="${blobUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Abrir PDF en pestaña nueva</a>
+          </div>`;
       }
       return;
     }
 
-    // Google Drive preview (works for both images and PDFs)
+    // 2. Local image preview
+    if (item.localUrl) {
+      const img = document.createElement('img');
+      img.src = item.localUrl;
+      img.alt = item.name || 'Vista previa';
+      img.style.cssText = 'max-width:100%;max-height:70vh;object-fit:contain';
+      bodyEl.appendChild(img);
+      return;
+    }
+
+    // 3. Google Drive preview
     const driveId = extractDriveId(item);
     if (driveId) {
       const iframe = document.createElement('iframe');
@@ -113,10 +161,7 @@
       return;
     }
 
-    const msg = document.createElement('div');
-    msg.style.cssText = 'color:#e2e8f0;padding:24px;text-align:center;font-size:14px';
-    msg.textContent = 'No se pudo cargar la vista previa integrada. Usa "Abrir en Drive".';
-    bodyEl.appendChild(msg);
+    bodyEl.innerHTML = '<div style="color:#e2e8f0;padding:24px;text-align:center;font-size:13px">No se pudo cargar la vista previa. Usa "Abrir en Drive".</div>';
   }
 
   window.closeGastoPreviewModal = function () {
@@ -157,6 +202,7 @@
       mimeType: x.mimeType || ''
     }));
     const b = pendingFiles.map(x => ({
+      file: x.file,
       name: x.name,
       isPdf: x.isPdf,
       localUrl: x.previewUrl
@@ -164,98 +210,89 @@
     return a.concat(b);
   }
 
+  function makeCard({ isPdf, title, subtitle, thumbUrl, isDrive, onOpen, onRemove }) {
+    const card = document.createElement('div');
+    card.title = `${title} (clic para vista previa)`;
+    card.style.cssText = `position:relative;min-width:168px;max-width:210px;height:66px;border-radius:8px;border:1px solid ${isDrive ? '#93c5fd' : '#cbd5e1'};background:${isDrive ? '#eff6ff' : '#fff'};display:flex;align-items:center;gap:10px;padding:8px 26px 8px 8px;box-sizing:border-box;cursor:pointer;box-shadow:0 1px 2px rgba(15,23,42,.05)`;
+    card.onclick = onOpen;
+
+    const thumb = document.createElement('div');
+    thumb.style.cssText = `width:44px;height:48px;border-radius:6px;overflow:hidden;flex-shrink:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:${isPdf ? '#fef2f2' : '#f1f5f9'};border:1px solid ${isPdf ? '#fecaca' : '#e2e8f0'}`;
+    if (!isPdf && thumbUrl) {
+      const img = document.createElement('img');
+      img.src = thumbUrl;
+      img.alt = title;
+      img.style.cssText = 'width:100%;height:100%;object-fit:cover';
+      img.onerror = () => { thumb.innerHTML = SVG_IMG; };
+      thumb.appendChild(img);
+    } else if (isPdf) {
+      thumb.innerHTML = `${SVG_PDF}<span style="font-size:8px;font-weight:800;color:#dc2626;letter-spacing:.4px;margin-top:1px">PDF</span>`;
+    } else {
+      thumb.innerHTML = SVG_IMG;
+    }
+    card.appendChild(thumb);
+
+    const info = document.createElement('div');
+    info.style.cssText = 'flex:1;min-width:0;display:flex;flex-direction:column;gap:3px';
+    info.innerHTML = `
+      <div style="font-size:11px;font-weight:600;color:#0f172a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(title)}</div>
+      <div style="font-size:10px;color:${isDrive ? '#2563eb' : '#059669'};font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(subtitle)}</div>
+    `;
+    card.appendChild(info);
+
+    const rm = document.createElement('button');
+    rm.type = 'button';
+    rm.textContent = '×';
+    rm.title = 'Quitar archivo';
+    rm.style.cssText = 'position:absolute;top:5px;right:5px;width:18px;height:18px;border:none;border-radius:50%;background:#e2e8f0;color:#334155;font-size:13px;font-weight:700;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center';
+    rm.onclick = (e) => {
+      e.stopPropagation();
+      onRemove();
+    };
+    card.appendChild(rm);
+
+    return card;
+  }
+
   function renderPreviews() {
     const wrap = $('gasto-fotos-preview');
     if (!wrap) return;
     wrap.innerHTML = '';
 
-    // 1. Existing Drive files
     existingFiles.forEach((item, idx) => {
-      const box = document.createElement('div');
-      box.title = `${item.name || 'Archivo en Drive'} (clic para vista previa)`;
-      box.style.cssText = 'position:relative;width:68px;height:68px;border-radius:6px;overflow:hidden;border:1px solid #93c5fd;background:#eff6ff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px;box-sizing:border-box;cursor:pointer';
-      box.onclick = () => openPreviewFromList(getCombinedModalPreviewList(), idx);
-
       const pdf = isPdfMeta(item);
       const driveId = extractDriveId(item);
-      if (!pdf && driveId) {
-        box.style.padding = '0';
-        const img = document.createElement('img');
-        img.src = `https://drive.google.com/thumbnail?id=${driveId}&sz=w200`;
-        img.alt = item.name || 'Foto';
-        img.style.cssText = 'width:100%;height:100%;object-fit:cover';
-        img.onerror = () => {
-          img.remove();
-          box.style.padding = '3px';
-          box.insertAdjacentHTML('afterbegin', '<i class="fa-solid fa-image" style="font-size:20px;color:#2563eb"></i>');
-        };
-        box.appendChild(img);
-      } else {
-        const icon = document.createElement('div');
-        icon.innerHTML = pdf
-          ? '<i class="fa-solid fa-file-pdf" style="font-size:20px;color:#dc2626"></i>'
-          : '<i class="fa-solid fa-file-image" style="font-size:20px;color:#2563eb"></i>';
-        const lbl = document.createElement('div');
-        lbl.textContent = item.name || 'Archivo';
-        lbl.style.cssText = 'font-size:9px;color:#1e3a8a;max-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px;text-align:center';
-        box.appendChild(icon);
-        box.appendChild(lbl);
-      }
-
-      const rm = document.createElement('button');
-      rm.type = 'button';
-      rm.textContent = '×';
-      rm.title = 'Quitar de este gasto';
-      rm.style.cssText = 'position:absolute;top:1px;right:1px;width:18px;height:18px;border:none;border-radius:50%;background:rgba(15,23,42,.8);color:#fff;font-size:12px;line-height:1;cursor:pointer';
-      rm.onclick = (e) => {
-        e.stopPropagation();
-        existingFiles.splice(idx, 1);
-        renderPreviews();
-      };
-      box.appendChild(rm);
-      wrap.appendChild(box);
+      wrap.appendChild(makeCard({
+        isPdf: pdf,
+        title: item.name || 'Archivo en Drive',
+        subtitle: 'Guardado en Drive',
+        thumbUrl: (!pdf && driveId) ? `https://drive.google.com/thumbnail?id=${driveId}&sz=w200` : '',
+        isDrive: true,
+        onOpen: () => openPreviewFromList(getCombinedModalPreviewList(), idx),
+        onRemove: () => {
+          existingFiles.splice(idx, 1);
+          renderPreviews();
+        }
+      }));
     });
 
-    // 2. Newly picked local files
     pendingFiles.forEach((item, idx) => {
       const combinedIdx = existingFiles.length + idx;
-      const box = document.createElement('div');
-      box.title = `${item.name} (clic para vista previa)`;
-      box.style.cssText = 'position:relative;width:68px;height:68px;border-radius:6px;overflow:hidden;border:1px solid #cbd5e1;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px;box-sizing:border-box;cursor:pointer';
-      box.onclick = () => openPreviewFromList(getCombinedModalPreviewList(), combinedIdx);
-
-      if (item.isPdf) {
-        const icon = document.createElement('div');
-        icon.innerHTML = '<i class="fa-solid fa-file-pdf" style="font-size:20px;color:#dc2626"></i>';
-        const lbl = document.createElement('div');
-        lbl.textContent = item.name;
-        lbl.style.cssText = 'font-size:9px;color:#334155;max-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px;text-align:center';
-        box.appendChild(icon);
-        box.appendChild(lbl);
-      } else {
-        box.style.padding = '0';
-        const img = document.createElement('img');
-        img.src = item.previewUrl;
-        img.alt = item.name;
-        img.style.cssText = 'width:100%;height:100%;object-fit:cover';
-        box.appendChild(img);
-      }
-
-      const rm = document.createElement('button');
-      rm.type = 'button';
-      rm.textContent = '×';
-      rm.title = 'Quitar archivo';
-      rm.style.cssText = 'position:absolute;top:1px;right:1px;width:18px;height:18px;border:none;border-radius:50%;background:rgba(15,23,42,.8);color:#fff;font-size:12px;line-height:1;cursor:pointer';
-      rm.onclick = (e) => {
-        e.stopPropagation();
-        if (item.previewUrl) {
-          try { URL.revokeObjectURL(item.previewUrl); } catch (_) {}
+      wrap.appendChild(makeCard({
+        isPdf: item.isPdf,
+        title: item.name,
+        subtitle: `${formatSize(item.file && item.file.size)} · Listo para subir`,
+        thumbUrl: item.isPdf ? '' : item.previewUrl,
+        isDrive: false,
+        onOpen: () => openPreviewFromList(getCombinedModalPreviewList(), combinedIdx),
+        onRemove: () => {
+          if (item.previewUrl) {
+            try { URL.revokeObjectURL(item.previewUrl); } catch (_) {}
+          }
+          pendingFiles.splice(idx, 1);
+          renderPreviews();
         }
-        pendingFiles.splice(idx, 1);
-        renderPreviews();
-      };
-      box.appendChild(rm);
-      wrap.appendChild(box);
+      }));
     });
 
     updateCount();
@@ -333,11 +370,7 @@
     const res = await fetch('/api/gastos-drive-upload', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        asignacion,
-        gastoNombre,
-        files: batchFiles
-      })
+      body: JSON.stringify({ asignacion, gastoNombre, files: batchFiles })
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.ok) {
@@ -354,11 +387,7 @@
     setStatus(`Preparando ${pendingFiles.length} archivo(s)...`, false);
     const prepared = [];
     for (const item of pendingFiles) {
-      if (item.isPdf) {
-        prepared.push(await readPdfAsBase64(item.file));
-      } else {
-        prepared.push(await compressImage(item.file));
-      }
+      prepared.push(item.isPdf ? await readPdfAsBase64(item.file) : await compressImage(item.file));
     }
 
     const batches = [];
@@ -397,15 +426,13 @@
   }
 
   window.GastosDrive = {
-    resetForNew: function () {
-      resetAll();
-    },
+    resetForNew: function () { resetAll(); },
     loadExisting: function (list) {
       clearPendingOnly();
       existingFiles = Array.isArray(list) ? list.map(x => ({ ...x })) : [];
       lastSavedEvidencias = null;
       renderPreviews();
-      setStatus(existingFiles.length ? 'Haz clic en cualquier miniatura para verla en grande.' : '');
+      setStatus(existingFiles.length ? 'Haz clic en cualquier tarjeta para ver la vista previa.' : '');
     },
     getFinalEvidencias: function () {
       if (lastSavedEvidencias !== null) return lastSavedEvidencias;
@@ -430,12 +457,12 @@
             file: f,
             name: f.name,
             isPdf: pdf,
-            previewUrl: URL.createObjectURL(f)
+            previewUrl: pdf ? '' : URL.createObjectURL(f)
           });
         }
         input.value = '';
         renderPreviews();
-        setStatus(skippedMsg || 'Haz clic en una miniatura para vista previa.', Boolean(skippedMsg));
+        setStatus(skippedMsg || 'Haz clic en una tarjeta para ver la vista previa.', Boolean(skippedMsg));
       });
     }
 

@@ -382,7 +382,7 @@ function renderGastosView() {
             <td>${g.comercio || '---'}</td>
             <td>${renderGastoComprobanteCell(g)}</td>
             <td style="white-space:nowrap">
-                <button type="button" class="btn btn-line" style="padding:2px 7px;margin-right:4px" title="Editar gasto" aria-label="Editar gasto" onclick="openEditGastoModal(${g.id})"><i class="fa-solid fa-pen"></i></button>
+                <button type="button" class="btn btn-line" style="padding:2px 7px;margin-right:4px" title="Editar gasto" aria-label="Editar gasto" onclick="openEditGastoModal(${g.id})"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button>
                 <button type="button" class="btn btn-text-danger" style="padding:2px 6px" title="Eliminar gasto" aria-label="Eliminar gasto" onclick="deleteGasto(${g.id})"><i class="fa-solid fa-trash-can"></i></button>
             </td>
         </tr>
@@ -539,7 +539,7 @@ function renderGastoComprobanteCell(g) {
     const evs = getGastoEvidenciasList(g);
     if (evs.length) {
         const label = evs.length === 1 ? 'Ver archivo' : `Ver (${evs.length})`;
-        return `<button type="button" class="btn btn-line" style="padding:2px 8px;font-size:12px" onclick="openGastoEvidenciasPreview(${g.id})"><i class="fa-solid fa-eye"></i> ${label}</button>`;
+        return `<button type="button" class="btn btn-line" style="padding:2px 8px;font-size:12px" onclick="openGastoEvidenciasPreview(${g.id})"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg> ${label}</button>`;
     }
     return g.comprobante ? escapeText(g.comprobante) : '---';
 }
@@ -704,8 +704,8 @@ function renderDrawerGastos(code, venta) {
                 <td>${escapeText(g.concepto)}</td>
                 <td style="font-weight:700;color:var(--red)">$${parseFloat(g.monto).toLocaleString('es-MX', {maximumFractionDigits:2})}</td>
                 <td style="white-space:nowrap">
-                    ${getGastoEvidenciasList(g).length ? `<button type="button" class="btn btn-line" style="padding:2px 6px;margin-right:3px" title="Ver comprobante" aria-label="Ver comprobante" onclick="openGastoEvidenciasPreview(${g.id})"><i class="fa-solid fa-eye"></i></button>` : ''}
-                    <button type="button" class="btn btn-line" style="padding:2px 6px;margin-right:3px" title="Editar gasto" aria-label="Editar gasto" onclick="openEditGastoModal(${g.id})"><i class="fa-solid fa-pen"></i></button>
+                    ${getGastoEvidenciasList(g).length ? `<button type="button" class="btn btn-line" style="padding:2px 6px;margin-right:3px" title="Ver comprobante" aria-label="Ver comprobante" onclick="openGastoEvidenciasPreview(${g.id})"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>` : ''}
+                    <button type="button" class="btn btn-line" style="padding:2px 6px;margin-right:3px" title="Editar gasto" aria-label="Editar gasto" onclick="openEditGastoModal(${g.id})"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button>
                     <button type="button" class="btn btn-text-danger" style="padding:2px" title="Eliminar gasto" aria-label="Eliminar gasto" onclick="deleteGasto(${g.id})"><i class="fa-solid fa-trash-can"></i></button>
                 </td>
             </tr>

@@ -2084,14 +2084,23 @@
         <div class="mf"><label for="gasto-folio">Folio / Ticket</label><input type="text" id="gasto-folio"></div>
         <div class="mf"><label for="gasto-comercio">Comercio / Proveedor</label><input type="text" id="gasto-comercio"></div>
       </div>
-      <div class="mf" id="gasto-fotos-wrap" style="margin-top:8px;padding:10px;border:1px dashed var(--line);border-radius:8px;background:var(--paper)">
-        <label for="gasto-fotos-input" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
-          <span><i class="fa-solid fa-paperclip"></i> Evidencia / Factura (fotos o PDF · Google Drive)</span>
-          <span id="gasto-fotos-count" style="font-size:11px;color:var(--muted)">Opcional · máx. 10 archivos</span>
-        </label>
-        <input type="file" id="gasto-fotos-input" accept="image/*,.pdf,application/pdf" multiple style="width:100%;font-size:12px">
-        <div id="gasto-fotos-preview" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
-        <div id="gasto-fotos-status" style="font-size:12px;margin-top:6px;color:var(--muted)"></div>
+      <div class="mf" id="gasto-fotos-wrap" style="margin-top:10px;padding:12px;border:1px dashed #cbd5e1;border-radius:10px;background:#f8fafc">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+          <span style="display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:13px;color:#0f172a">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+            Evidencia / Factura (fotos o PDF · Google Drive)
+          </span>
+          <span id="gasto-fotos-count" style="font-size:11px;color:#64748b">Opcional · máx. 10 archivos</span>
+        </div>
+        <input type="file" id="gasto-fotos-input" accept="image/*,.pdf,application/pdf" multiple style="display:none">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:stretch">
+          <label for="gasto-fotos-input" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:66px;padding:10px 14px;border:1.5px dashed #94a3b8;border-radius:8px;background:#fff;color:#0f172a;font-size:12px;font-weight:600;cursor:pointer;transition:border-color .15s">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+            Agregar fotos o PDF
+          </label>
+          <div id="gasto-fotos-preview" style="display:flex;flex-wrap:wrap;gap:8px;align-items:stretch"></div>
+        </div>
+        <div id="gasto-fotos-status" style="font-size:12px;margin-top:8px;color:#64748b"></div>
       </div>
       <div class="modal-foot">
         <button onclick="closeGastoModal()" class="btn btn-line">Cancelar</button>
@@ -2117,7 +2126,7 @@
           <button type="button" id="gasto-preview-next" class="btn btn-line btn-sm" onclick="stepGastoPreview(1)">Siguiente <i class="fa-solid fa-chevron-right"></i></button>
         </div>
         <div style="display:flex;gap:8px;align-items:center">
-          <a id="gasto-preview-open" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-line btn-sm hidden"><i class="fa-solid fa-arrow-up-right-from-square"></i> Abrir en Drive</a>
+          <a id="gasto-preview-open" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-line btn-sm hidden"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>Abrir en Drive</a>
           <button type="button" onclick="closeGastoPreviewModal()" class="btn btn-primary btn-sm">Cerrar</button>
         </div>
       </div>
@@ -2323,7 +2332,7 @@
 </div>
 <script src="/vendor/purify.min.js" defer></script>
 <script src="/sanitize.js?v=20261217d" defer></script>
-<script src="/app.js?v=20261218b" defer></script>
+<script src="/app.js?v=20261218c" defer></script>
 <script src="/cloud.js?v=20261216f" defer></script>
 <script src="/permissions-ui.js?v=20261217k" defer></script>
 <script src="/documents.js" defer></script>
@@ -2335,7 +2344,7 @@
 <script src="/mobile-ui.js?v=20261215f" defer></script>
 <script src="/mini-zip.js?v=20261215f" defer></script>
 <script src="/fotos-ia.js?v=20261218c" defer></script>
-<script src="/gastos-drive.js?v=20261218c" defer></script>
+<script src="/gastos-drive.js?v=20261218d" defer></script>
 <script src="/manto.js?v=20261216f" defer></script>
 <script src="/manto-calendario.js?v=20261217i" defer></script>
 <script src="/evidencias.js?v=20261217b" defer></script>
