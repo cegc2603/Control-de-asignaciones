@@ -1,11 +1,9 @@
 /* ============================================================================
-   EXPEDIENTE DOCUMENTAL BASADO EN ARCHIVOS (v53 · SUBCARPETAS REALES EN DRIVE)
-   - Respeta la estructura real dentro de ASIGNACIONES:
-     ACCESOS | ACTAS | CERTIFICACIONES | CORREO | REPORTE |
-     FICHERO - CARATULA AZUL (y CARATULA AZUL) | COTIZACION (y EXTRAS)
-   - 9 apartados obligatorios con barra de progreso individual (50% / 100%)
-   - 1 apartado opcional "Cotización y Extras" que NO afecta el progreso
-   - Vista previa integrada + descarga directa + vínculo automático con Fotos IA
+   EXPEDIENTE DOCUMENTAL BASADO EN ARCHIVOS (v54)
+   - Sincroniza automáticamente los bloques verdes de la tabla principal (Gantt)
+   - Condición en Accesos: "Listado personal" (captura/PDF) completa al 100%
+   - Auto-reemplazo limpio: al subir un archivo nuevo en la misma ranura,
+     actualiza/reemplaza el anterior (lo manda a papelera de Drive) sin duplicar
    ============================================================================ */
 (function () {
   'use strict';
@@ -15,23 +13,24 @@
   var SLOTS = [
     {
       id: 'actas',
-      title: 'Actas (Inicio / Entrega)',
+      title: 'Actas',
       hint: 'Carpeta ACTAS · PDF',
       reqs: [{ key: 'pdf', label: 'PDF', accept: '.pdf,application/pdf' }],
       multiple: true,
       required: true,
-      legacyChecks: ['chk-actaini', 'chk-actaent']
+      legacyChecks: [{ id: 'chk-actaini', prop: 'actaIni' }, { id: 'chk-actaent', prop: 'actaEnt' }]
     },
     {
       id: 'accesos',
       title: 'Accesos',
-      hint: 'Carpeta ACCESOS · Excel + PDF',
+      hint: 'Excel + PDF o Listado personal',
       reqs: [
         { key: 'excel', label: 'Excel', accept: '.xlsx,.xls,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel' },
-        { key: 'pdf', label: 'PDF', accept: '.pdf,application/pdf' }
+        { key: 'pdf', label: 'PDF', accept: '.pdf,application/pdf' },
+        { key: 'listado', label: 'Listado personal', accept: '.png,.jpg,.jpeg,.webp,.pdf,image/*,application/pdf', completesSlot: true }
       ],
       required: true,
-      legacyChecks: ['chk-accesos']
+      legacyChecks: [{ id: 'chk-accesos', prop: 'accesos' }]
     },
     {
       id: 'certificacion',
@@ -40,18 +39,18 @@
       reqs: [{ key: 'any', label: 'Subir archivo', accept: '.pdf,.xlsx,.xls,.xlsm,.ppt,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }],
       multiple: true,
       required: true,
-      legacyChecks: ['chk-cert']
+      legacyChecks: [{ id: 'chk-cert', prop: 'cert' }]
     },
     {
       id: 'generador',
       title: 'Generador',
-      hint: 'FICHERO - CARATULA AZUL · Excel (Fotos IA) + PDF',
+      hint: 'FICHERO - CARATULA AZUL · Excel + PDF',
       reqs: [
         { key: 'excel', label: 'Excel', accept: '.xlsx,.xls,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel' },
         { key: 'pdf', label: 'PDF', accept: '.pdf,application/pdf' }
       ],
       required: true,
-      legacyChecks: ['chk-ppt']
+      legacyChecks: [{ id: 'chk-ppt', prop: 'ppt' }]
     },
     {
       id: 'caratula',
@@ -62,7 +61,7 @@
         { key: 'pdf', label: 'PDF', accept: '.pdf,application/pdf' }
       ],
       required: true,
-      legacyChecks: ['chk-caratula']
+      legacyChecks: [{ id: 'chk-caratula', prop: 'caratula' }]
     },
     {
       id: 'fichero',
@@ -86,7 +85,7 @@
       hint: 'Carpeta CORREO · PDF',
       reqs: [{ key: 'pdf', label: 'PDF', accept: '.pdf,application/pdf' }],
       required: true,
-      legacyChecks: ['chk-vobo']
+      legacyChecks: [{ id: 'chk-vobo', prop: 'vobo' }]
     },
     {
       id: 'reporte_final',
@@ -101,8 +100,8 @@
     },
     {
       id: 'extras',
-      title: 'Cotización y Extras (INEs, carta responsiva…)',
-      hint: 'Carpeta COTIZACION · Opcional (no afecta progreso)',
+      title: 'Cotización y Extras',
+      hint: 'Carpeta COTIZACION · Opcional',
       reqs: [{ key: 'any', label: 'Subir archivo', accept: '.pdf,.xlsx,.xls,.xlsm,.doc,.docx,.ppt,.pptx,.jpg,.jpeg,.png,.webp,image/*,application/pdf' }],
       multiple: true,
       required: false,
@@ -116,6 +115,7 @@
     folderUrl: '',
     folderName: '',
     files: [],
+    loadedFromDrive: false,
     loading: false,
     uploadingSlot: ''
   };
@@ -127,9 +127,16 @@
       : String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; });
   }
 
-  function detectFileKind(name, mimeType) {
+  function detectFileKind(name, mimeType, description, slotId) {
+    var desc = String(description || '');
+    var km = desc.match(/kind:([a-z0-9_]+)/i);
+    if (km && km[1].toLowerCase() === 'listado') return 'listado';
+
     var n = String(name || '').toLowerCase();
     var m = String(mimeType || '').toLowerCase();
+    if (slotId === 'accesos' && (m.indexOf('image/') === 0 || /\.(jpe?g|png|webp|gif)$/.test(n) || /listado|personal|correo/.test(n))) {
+      return 'listado';
+    }
     if (m === 'application/pdf' || /\.pdf$/.test(n)) return 'pdf';
     if (m.indexOf('spreadsheet') !== -1 || m.indexOf('excel') !== -1 || /\.(xlsx|xls|xlsm|csv)$/.test(n)) return 'excel';
     if (m.indexOf('image/') === 0 || /\.(jpe?g|png|webp|gif)$/.test(n)) return 'image';
@@ -137,14 +144,12 @@
   }
 
   function inferSlotFromFile(f) {
-    // 1. Etiqueta explícita guardada al subir desde la web
     var desc = String(f.description || '');
     var m = desc.match(/slot:([a-z0-9_]+)/i);
     if (m && SLOTS.some(function (s) { return s.id === m[1].toLowerCase(); })) {
       return m[1].toLowerCase();
     }
 
-    // 2. Subcarpeta real en Drive
     var sub = String(f.subfolder || '').toUpperCase().trim();
     var n = String(f.name || '').toLowerCase();
 
@@ -161,13 +166,11 @@
       if (/gmi|carga|inversi/.test(n)) return 'gmi';
       if (/caratula|carátula/.test(n)) return 'caratula';
       if (/fichero/.test(n)) return 'fichero';
-      // Si es PDF dentro de FICHERO - CARATULA AZUL sin palabra clave, suele ser Carátula o Generador
-      return detectFileKind(n, f.mimeType) === 'pdf' ? 'caratula' : 'fichero';
+      return detectFileKind(n, f.mimeType, '', '') === 'pdf' ? 'caratula' : 'fichero';
     }
 
-    // 3. Archivos sueltos en la raíz de la UDA: inferir por nombre
     if (/acta|inicio|entrega/.test(n)) return 'actas';
-    if (/acceso/.test(n)) return 'accesos';
+    if (/acceso|listado.*personal/.test(n)) return 'accesos';
     if (/certific|levantam/.test(n)) return 'certificacion';
     if (/generador|con_fotos|fotograf/.test(n)) return 'generador';
     if (/caratula|carátula/.test(n)) return 'caratula';
@@ -192,11 +195,19 @@
   function computeSlotProgress(slot) {
     var files = getFilesForSlot(slot.id);
     if (!slot.required) {
-      return { files: files, doneCount: files.length, totalReq: 0, pct: 0, complete: false };
+      return { files: files, doneCount: files.length, totalReq: 0, pct: 0, complete: false, shortcutComplete: false };
     }
-    var totalReq = slot.reqs.length;
+
+    // Condición especial: si existe un archivo con completesSlot (ej. Listado personal en Accesos), marca 100%
+    var shortcutReq = slot.reqs.find(function (r) { return r.completesSlot; });
+    if (shortcutReq && files.some(function (f) { return f.kind === shortcutReq.key; })) {
+      return { files: files, doneCount: 1, totalReq: 1, pct: 100, complete: true, shortcutComplete: true };
+    }
+
+    var normalReqs = slot.reqs.filter(function (r) { return !r.completesSlot; });
+    var totalReq = normalReqs.length;
     var met = 0;
-    slot.reqs.forEach(function (req) {
+    normalReqs.forEach(function (req) {
       var found = files.some(function (f) {
         if (req.key === 'any') return true;
         return f.kind === req.key;
@@ -204,21 +215,27 @@
       if (found) met++;
     });
     var pct = totalReq ? Math.round((met / totalReq) * 100) : 0;
-    return { files: files, doneCount: met, totalReq: totalReq, pct: pct, complete: met >= totalReq };
+    return { files: files, doneCount: met, totalReq: totalReq, pct: pct, complete: met >= totalReq, shortcutComplete: false };
   }
 
-  function syncLegacyCheckboxes() {
+  function syncLegacyCheckboxes(persistToTable) {
     var reqSlots = SLOTS.filter(function (s) { return s.required; });
     var completedSlots = 0;
     var totalPctSum = 0;
+    var u = (Array.isArray(udas) && state.udaCode) ? udas.find(function (x) { return x.uda === state.udaCode; }) : null;
+    var changedUda = false;
 
     reqSlots.forEach(function (slot) {
       var info = computeSlotProgress(slot);
       if (info.complete) completedSlots++;
       totalPctSum += info.pct;
-      (slot.legacyChecks || []).forEach(function (chkId) {
-        var box = el(chkId);
+      (slot.legacyChecks || []).forEach(function (chk) {
+        var box = el(chk.id);
         if (box) box.checked = info.complete;
+        if (persistToTable && state.loadedFromDrive && u && Boolean(u[chk.prop]) !== Boolean(info.complete)) {
+          u[chk.prop] = Boolean(info.complete);
+          changedUda = true;
+        }
       });
     });
 
@@ -227,9 +244,15 @@
     var overallPct = reqSlots.length ? Math.round(totalPctSum / reqSlots.length) : 0;
     if (meter) meter.textContent = completedSlots + ' / ' + reqSlots.length;
     if (fill) fill.style.width = overallPct + '%';
+
+    // Actualizar bloques verdes de la tabla principal y guardar si cambió
+    if (changedUda) {
+      if (typeof saveData === 'function') saveData();
+      if (typeof renderAll === 'function') renderAll();
+    }
   }
 
-  function renderExpedienteUI() {
+  function renderExpedienteUI(persistToTable) {
     var grid = el('exp-slots-grid');
     var folderBtn = el('btn-exp-open-folder');
     if (folderBtn) {
@@ -241,7 +264,7 @@
       }
     }
 
-    syncLegacyCheckboxes();
+    syncLegacyCheckboxes(Boolean(persistToTable));
 
     if (!grid) return;
     if (state.loading && !state.files.length) {
@@ -261,7 +284,8 @@
         statusBadge = '<span class="exp-slot-badge exp-badge-opt">' +
           (info.files.length ? (info.files.length + ' archivo(s)') : 'Opcional') + '</span>';
       } else if (info.complete) {
-        statusBadge = '<span class="exp-slot-badge exp-badge-ok">Completo</span>';
+        statusBadge = '<span class="exp-slot-badge exp-badge-ok">' +
+          'Completo' + '</span>';
       } else if (info.pct > 0) {
         statusBadge = '<span class="exp-slot-badge exp-badge-half">' + info.doneCount + ' / ' + info.totalReq + '</span>';
       } else {
@@ -276,13 +300,13 @@
         var hasIt = slot.required && info.files.some(function (f) { return req.key === 'any' || f.kind === req.key; });
         var btnCls = hasIt ? 'exp-up-btn is-done' : 'exp-up-btn';
         var label = hasIt ? ('✓ ' + req.label) : ('+ ' + req.label);
-        return '<button type="button" class="' + btnCls + '" data-exp-upload="' + slot.id + '" data-exp-kind="' + req.key + '" data-exp-accept="' + esc(req.accept) + '" title="Subir ' + esc(req.label) + ' para ' + esc(slot.title) + '">' + esc(label) + '</button>';
+        return '<button type="button" class="' + btnCls + '" data-exp-upload="' + slot.id + '" data-exp-kind="' + req.key + '" data-exp-accept="' + esc(req.accept) + '" title="Subir o reemplazar ' + esc(req.label) + ' para ' + esc(slot.title) + '">' + esc(label) + '</button>';
       }).join('');
 
       var filesHtml = '';
       if (info.files.length) {
         filesHtml = '<div class="exp-file-list">' + info.files.map(function (f) {
-          var kindTag = f.kind === 'pdf' ? 'PDF' : (f.kind === 'excel' ? 'XLS' : (f.kind === 'image' ? 'IMG' : 'DOC'));
+          var kindTag = f.kind === 'listado' ? 'LIST' : (f.kind === 'pdf' ? 'PDF' : (f.kind === 'excel' ? 'XLS' : (f.kind === 'image' ? 'IMG' : 'DOC')));
           var kindCls = f.kind === 'pdf' ? 'is-pdf' : (f.kind === 'excel' ? 'is-xls' : 'is-other');
           return '<div class="exp-file-row">' +
             '<button type="button" class="exp-file-open" data-exp-preview="' + esc(f.id) + '" title="Clic para vista previa: ' + esc(f.name) + '">' +
@@ -329,10 +353,18 @@
 
   async function uploadSingleFileToSlot(slotId, file, explicitKind) {
     if (!state.udaCode) return;
-    var kind = explicitKind && explicitKind !== 'any' ? explicitKind : detectFileKind(file.name, file.type);
+    var slotObj = SLOTS.find(function (s) { return s.id === slotId; });
+    var kind = (explicitKind && explicitKind !== 'any') ? explicitKind : detectFileKind(file.name, file.type, '', slotId);
+
+    // Buscar si ya existe un archivo previo en la misma ranura+tipo para reemplazarlo (excepto en extras/múltiples)
+    var toReplace = [];
+    if (slotObj && slotObj.required && !slotObj.multiple) {
+      toReplace = state.files.filter(function (f) { return f.slot === slotId && f.kind === kind; });
+    }
+
     state.uploadingSlot = slotId;
-    renderExpedienteUI();
-    setStatus('Subiendo "' + file.name + '" a la subcarpeta correspondiente en Drive…', false);
+    renderExpedienteUI(false);
+    setStatus((toReplace.length ? 'Actualizando "' : 'Subiendo "') + file.name + '" en Drive…', false);
 
     try {
       var b64 = await readFileAsBase64(file);
@@ -353,15 +385,24 @@
       if (res.file) {
         var fObj = res.file;
         fObj.slot = slotId;
-        fObj.kind = detectFileKind(fObj.name, fObj.mimeType);
+        fObj.kind = kind;
+        // Reemplazar en Drive los archivos anteriores de esa misma ranura+tipo
+        for (var r = 0; r < toReplace.length; r++) {
+          var oldId = toReplace[r].id;
+          if (oldId && oldId !== fObj.id) {
+            api('expediente-drive', { subAction: 'delete', uda: state.udaCode, fileId: oldId }).catch(function () {});
+            state.files = state.files.filter(function (x) { return x.id !== oldId; });
+          }
+        }
         state.files.unshift(fObj);
+        state.loadedFromDrive = true;
       }
-      setStatus('Guardado en Drive: ' + file.name, false);
+      setStatus((toReplace.length ? 'Actualizado (reemplazó anterior): ' : 'Guardado en Drive: ') + file.name, false);
     } catch (err) {
       setStatus(err.message || 'No se pudo subir el archivo.', true);
     } finally {
       state.uploadingSlot = '';
-      renderExpedienteUI();
+      renderExpedienteUI(true);
     }
   }
 
@@ -417,7 +458,7 @@
       });
       state.files = state.files.filter(function (x) { return x.id !== fileId; });
       setStatus('Archivo quitado del expediente.', false);
-      renderExpedienteUI();
+      renderExpedienteUI(true);
     } catch (err) {
       setStatus(err.message || 'No se pudo eliminar el archivo.', true);
     }
@@ -426,7 +467,7 @@
   async function loadExpedienteForCurrentUda(silent) {
     if (!state.udaCode) return;
     state.loading = true;
-    if (!silent) renderExpedienteUI();
+    if (!silent) renderExpedienteUI(false);
     try {
       var res = await api('expediente-drive', {
         subAction: 'list',
@@ -438,6 +479,7 @@
       state.folderName = res.folderName || '';
       var raw = Array.isArray(res.files) ? res.files : [];
       state.files = raw.map(function (f) {
+        var slotId = inferSlotFromFile(f);
         return {
           id: f.id,
           name: f.name || 'Archivo',
@@ -446,16 +488,17 @@
           subfolder: f.subfolder || '',
           viewUrl: f.viewUrl || f.url || '',
           downloadUrl: f.downloadUrl || ('https://drive.google.com/uc?export=download&id=' + encodeURIComponent(f.id)),
-          slot: inferSlotFromFile(f),
-          kind: detectFileKind(f.name, f.mimeType)
+          slot: slotId,
+          kind: detectFileKind(f.name, f.mimeType, f.description, slotId)
         };
       });
+      state.loadedFromDrive = true;
       if (!silent) setStatus(state.files.length ? (state.files.length + ' archivo(s) detectados en las subcarpetas de Drive.') : 'Carpeta lista en Drive. Sube o arrastra tus archivos en cada tarjeta.', false);
     } catch (err) {
       if (!silent) setStatus(err.message || 'No se pudo consultar la carpeta en Drive.', true);
     } finally {
       state.loading = false;
-      renderExpedienteUI();
+      renderExpedienteUI(true);
     }
   }
 
@@ -467,11 +510,12 @@
       state.udaObj = u;
       if (changed) {
         state.files = [];
+        state.loadedFromDrive = false;
         state.folderUrl = '';
         state.folderName = '';
         setStatus('');
       }
-      renderExpedienteUI();
+      renderExpedienteUI(false);
       loadExpedienteForCurrentUda(true);
     },
     refresh: function () {
@@ -499,7 +543,7 @@
           sucursal: u.sucursal || '',
           cr: u.cr || '',
           slot: slotId || 'generador',
-          kind: detectFileKind(filename, file.type),
+          kind: detectFileKind(filename, file.type, '', slotId),
           name: filename,
           mimeType: file.type,
           base64: b64
@@ -507,10 +551,11 @@
         if (res.ok && res.file && state.udaCode === udaCode) {
           var fObj = res.file;
           fObj.slot = slotId || 'generador';
-          fObj.kind = detectFileKind(fObj.name, fObj.mimeType);
+          fObj.kind = detectFileKind(fObj.name, fObj.mimeType, fObj.description, fObj.slot);
           state.files.unshift(fObj);
+          state.loadedFromDrive = true;
           if (res.folderUrl) state.folderUrl = res.folderUrl;
-          renderExpedienteUI();
+          renderExpedienteUI(true);
         }
         return Boolean(res && res.ok);
       } catch (_) {
