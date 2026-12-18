@@ -410,31 +410,17 @@
     });
   }
 
-  function putBinaryWithProgress(uploadUrl, file, mimeType, onProgress) {
+  var CHUNK_BYTES = 2 * 1024 * 1024; // 2 MB por fragmento (~2.7 MB base64, seguro en Vercel)
+
+  function blobToBase64(blob) {
     return new Promise(function (resolve, reject) {
-      var xhr = new XMLHttpRequest();
-      xhr.open('PUT', uploadUrl, true);
-      xhr.setRequestHeader('Content-Type', mimeType || 'application/octet-stream');
-      xhr.upload.onprogress = function (e) {
-        if (e.lengthComputable && typeof onProgress === 'function') {
-          onProgress(Math.min(99, Math.round((e.loaded / e.total) * 100)));
-        }
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error('No se pudo leer un fragmento del archivo.')); };
+      reader.onload = function () {
+        var res = String(reader.result || '');
+        resolve(res.split(',')[1] || '');
       };
-      xhr.onload = function () {
-        if (xhr.status >= 200 && xhr.status < 300) {
-          try {
-            resolve(JSON.parse(xhr.responseText || '{}'));
-          } catch (_) {
-            resolve({});
-          }
-        } else {
-          reject(new Error('Google Drive rechazó la subida directa (HTTP ' + xhr.status + ').'));
-        }
-      };
-      xhr.onerror = function () {
-        reject(new Error('Error de red al subir directo a Google Drive. Verifica tu conexión o reintenta.'));
-      };
-      xhr.send(file);
+      reader.readAsDataURL(blob);
     });
   }
 
@@ -442,43 +428,38 @@
     if (file.size > MAX_DIRECT_BYTES) {
       throw new Error('"' + file.name + '" supera el límite de 150 MB.');
     }
-    var initRes = await api('expediente-drive', {
-      subAction: 'init-upload',
-      uda: udaCode,
-      sucursal: udaObj ? (udaObj.sucursal || '') : '',
-      cr: udaObj ? (udaObj.cr || '') : '',
-      slot: slotId,
-      kind: kind,
-      name: file.name,
-      mimeType: mimeType,
-      size: file.size
-    });
-    if (!initRes || !initRes.uploadUrl) {
-      throw new Error((initRes && initRes.error) || 'No se pudo iniciar la subida directa a Drive (verifica que actualizaste Código.gs).');
-    }
+    var totalChunks = Math.max(1, Math.ceil(file.size / CHUNK_BYTES));
+    var uploadId = 'up_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+    var lastRes = null;
 
-    var created = await putBinaryWithProgress(initRes.uploadUrl, file, mimeType, onProgress);
-    var fileId = created && created.id ? String(created.id) : '';
-    if (!fileId) {
-      throw new Error('Drive recibió el archivo pero no devolvió su ID. Dale Actualizar para verlo.');
-    }
-
-    // Aplicar permisos de vista en segundo plano
-    api('expediente-drive', { subAction: 'finalize', uda: udaCode, fileId: fileId }).catch(function () {});
-
-    return {
-      ok: true,
-      folderUrl: initRes.folderUrl || '',
-      folderName: initRes.folderName || '',
-      file: {
-        id: fileId,
-        name: created.name || file.name,
-        mimeType: created.mimeType || mimeType,
-        subfolder: initRes.subfolder || '',
-        viewUrl: 'https://drive.google.com/file/d/' + encodeURIComponent(fileId) + '/view',
-        downloadUrl: 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(fileId)
+    for (var i = 0; i < totalChunks; i++) {
+      var start = i * CHUNK_BYTES;
+      var end = Math.min(file.size, start + CHUNK_BYTES);
+      var b64 = await blobToBase64(file.slice(start, end));
+      if (typeof onProgress === 'function') {
+        onProgress(Math.min(99, Math.round(((i + 0.5) / totalChunks) * 100)));
       }
-    };
+      lastRes = await api('expediente-drive', {
+        subAction: 'chunk-upload',
+        uda: udaCode,
+        sucursal: udaObj ? (udaObj.sucursal || '') : '',
+        cr: udaObj ? (udaObj.cr || '') : '',
+        slot: slotId,
+        kind: kind,
+        name: file.name,
+        mimeType: mimeType,
+        uploadId: uploadId,
+        chunkIndex: i,
+        totalChunks: totalChunks,
+        base64: b64
+      });
+      if (!lastRes || lastRes.ok === false) {
+        throw new Error((lastRes && lastRes.error) || 'Error al subir fragmento ' + (i + 1) + ' de ' + totalChunks + '.');
+      }
+    }
+
+    if (typeof onProgress === 'function') onProgress(100);
+    return lastRes || { ok: true };
   }
 
   async function uploadSingleFileToSlot(slotId, file, explicitKind) {
