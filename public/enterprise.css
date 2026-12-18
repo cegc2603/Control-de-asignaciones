@@ -4577,3 +4577,63 @@ body[data-reactivate="false"] [data-reactivar-uda] {
     grid-template-columns: 1fr !important;
   }
 }
+
+
+/* ============================================================================
+   v48 — PANEL LATERAL (DRAWER) MÁS ANCHO Y TABLA DE GASTOS SIN SCROLL LATERAL
+   ============================================================================ */
+@media (min-width: 900px) {
+  #drawer.drawer {
+    width: min(860px, calc(100vw - 48px));
+  }
+  #drawer.drawer.has-timeline:not(.has-photo-viewer) {
+    width: min(1160px, calc(100vw - 48px));
+    grid-template-columns: 270px minmax(0, 1fr);
+  }
+  #drawer.drawer.drawer-wide.has-timeline:not(.has-photo-viewer) {
+    width: min(1320px, calc(100vw - 40px));
+    grid-template-columns: 270px minmax(0, 1fr);
+  }
+  #drawer .drawer-expenses-scroll {
+    overflow-x: auto;
+  }
+  #drawer .drawer-expenses-table {
+    min-inline-size: 0 !important;
+    width: 100% !important;
+    table-layout: auto !important;
+  }
+  #drawer .drawer-expenses-table th:nth-child(1),
+  #drawer .drawer-expenses-table td:nth-child(1) {
+    width: 74px;
+    white-space: nowrap;
+  }
+  #drawer .drawer-expenses-table th:nth-child(2),
+  #drawer .drawer-expenses-table td:nth-child(2) {
+    width: 120px;
+    white-space: nowrap;
+  }
+  #drawer .drawer-expenses-table th:nth-child(3),
+  #drawer .drawer-expenses-table td:nth-child(3) {
+    width: auto;
+    min-width: 180px;
+    max-width: none;
+    white-space: normal;
+  }
+  #drawer .drawer-expenses-table th:nth-child(4),
+  #drawer .drawer-expenses-table td:nth-child(4) {
+    position: static !important;
+    right: auto !important;
+    width: 115px;
+    text-align: right;
+    white-space: nowrap;
+  }
+  #drawer .drawer-expenses-table th:last-child,
+  #drawer .drawer-expenses-table td:last-child {
+    position: static !important;
+    right: auto !important;
+    width: 155px;
+    text-align: right;
+    white-space: nowrap;
+    padding-inline: 8px;
+  }
+}

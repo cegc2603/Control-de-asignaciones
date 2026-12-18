@@ -1,6 +1,6 @@
 function escapeText(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 // Only known, narrowly constrained generated event handlers survive sanitization.
-const safeHandler=/^(?:(?:event\.stopPropagation\(\);\s*)?(?:openDrawerByUda|reactivarUda|toggleExpand|selectGastoUda|setFilter|openChangePassModal|removeAppUser|switchMainView|focusProyeccionMonth|selectProyeccionRegion|setCompletadasFilter)\('[-\p{L}\p{N}_. ]{1,100}'\)|(?:event\.stopPropagation\(\);\s*)?(?:openDrawer|deleteGasto|removeVisita)\(\d+\)|calToggleOverduePanel\(\)(?:;\s*openDrawer\((?:\d+|null)\))?)$/u;
+const safeHandler=/^(?:(?:event\.stopPropagation\(\);\s*)?(?:openDrawerByUda|reactivarUda|toggleExpand|selectGastoUda|setFilter|openChangePassModal|removeAppUser|switchMainView|focusProyeccionMonth|selectProyeccionRegion|setCompletadasFilter)\('[-\p{L}\p{N}_. ]{1,100}'\)|(?:event\.stopPropagation\(\);\s*)?(?:openDrawer|deleteGasto|removeVisita|openEditGastoModal|openGastoEvidenciasPreview)\(\d+\)|calToggleOverduePanel\(\)(?:;\s*openDrawer\((?:\d+|null)\))?)$/u;
 DOMPurify.addHook('uponSanitizeAttribute',(_node,attr)=>{
  if(/^on/i.test(attr.attrName))attr.keepAttr=(['onclick','onmousedown'].includes(attr.attrName)&&safeHandler.test(attr.attrValue))||(['onchange','oninput'].includes(attr.attrName)&&/^drawerVisitas\[\d+\]\.[fhn]=this\.value$/.test(attr.attrValue));
 });
