@@ -4539,3 +4539,29 @@ body[data-reactivate="false"] [data-reactivar-uda] {
     min-height: 36px !important;
   }
 }
+
+
+/* v38 — Capturas de la Guía a ancho completo, nítidas y sin recorte */
+.guia-shots-grid {
+  grid-template-columns: 1fr !important;
+  gap: 14px !important;
+}
+.guia-shot-img-wrap {
+  aspect-ratio: auto !important;
+  background: #1E293B !important;
+  border-bottom: none !important;
+}
+.guia-shot-img-wrap img {
+  width: 100% !important;
+  height: auto !important;
+  object-fit: contain !important;
+  image-rendering: -webkit-optimize-contrast;
+}
+.guia-box code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #EDF2FA;
+  color: #0A2246;
+}

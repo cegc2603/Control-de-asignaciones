@@ -34,7 +34,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/app.css?v=20261216f">
-<link rel="stylesheet" href="/enterprise.css?v=20261217s">
+<link rel="stylesheet" href="/enterprise.css?v=20261217t">
 <meta name="robots" content="noindex,nofollow">
 </head>
 <body>
@@ -1119,30 +1119,33 @@
             <button type="button" class="guia-pill on" data-guia-sec="ALL" onclick="filterGuiaSections('ALL', this)">Todo</button>
             <button type="button" class="guia-pill" data-guia-sec="flujo" onclick="filterGuiaSections('flujo', this)">Flujo y reglas</button>
             <button type="button" class="guia-pill" data-guia-sec="macro" onclick="filterGuiaSections('macro', this)">Fichero y Carátula</button>
-            <button type="button" class="guia-pill" data-guia-sec="docs" onclick="filterGuiaSections('docs', this)">Documentos extra</button>
+            <button type="button" class="guia-pill" data-guia-sec="generador" onclick="filterGuiaSections('generador', this)">Generador</button>
+            <button type="button" class="guia-pill" data-guia-sec="docs" onclick="filterGuiaSections('docs', this)">Accesos y cierre</button>
+            <button type="button" class="guia-pill" data-guia-sec="extra" onclick="filterGuiaSections('extra', this)">Extraordinarios</button>
             <button type="button" class="guia-pill" data-guia-sec="app" onclick="filterGuiaSections('app', this)">Uso de la app</button>
           </div>
         </div>
 
         <div class="guia-body">
           <section class="guia-sec" data-guia-group="flujo">
-            <h3>1. Flujo y reglas críticas de operación</h3>
+            <h3>1. Flujo y reglas críticas</h3>
             <div class="guia-grid">
               <article class="guia-box">
-                <h4>Llegada de UDA y certificación</h4>
+                <h4>Llegada, aceptación y certificación</h4>
                 <ul>
-                  <li>Al llegar la asignación (por ejemplo, código UDA, CR, sucursal, dirección y trabajo), se programa levantamiento/certificación y se envía certificación y cotización en el plazo establecido (7 días naturales por defecto).</li>
-                  <li>Si no se pudo ingresar o falta reprogramar, se marca <b>Esperando reagendación</b> con su motivo para darle seguimiento.</li>
-                  <li>Si faltan alcances para cotizar, se activa el indicador correspondiente hasta enviar la cotización.</li>
+                  <li><b>Aceptación:</b> al llegar el correo de UDA, responder confirmando aceptación (código UDA, trabajo y CR/sucursal) y esperar a que el titular/supervisor detone el arranque.</li>
+                  <li><b>Certificación:</b> programar levantamiento y enviar certificación en máximo <b>2 días</b> tras la visita (plazo general: 7 días desde llegada).</li>
+                  <li><b>Impedimentos:</b> si no hubo acceso o se reagenda, activar <b>Esperando reagendación</b> con su motivo.</li>
                 </ul>
               </article>
 
               <article class="guia-box">
-                <h4>Candados antes de iniciar obra</h4>
+                <h4>Candados y áreas críticas</h4>
                 <ul>
-                  <li><b>VoBo por escrito:</b> nunca iniciar ejecución sin autorización escrita del supervisor de zona por correo (no basta llamada ni WhatsApp).</li>
-                  <li><b>Proyectos PIC:</b> requieren folio y autorización escrita del Comité de Redes.</li>
+                  <li><b>VoBo por escrito:</b> nunca iniciar obra sin autorización escrita por correo del supervisor de zona (no basta llamada ni WhatsApp).</li>
+                  <li><b>Áreas críticas:</b> indicar siempre si hay ingreso a <b>Bóveda</b>, <b>Cuarto Online</b> o <b>Ventanillas</b> y mantener puerta cerrada.</li>
                   <li><b>Proyectos RAS (cajeros):</b> no intervenir voz, datos ni pantallas.</li>
+                  <li><b>Proyectos PIC:</b> requieren folio y autorización escrita del Comité de Redes.</li>
                   <li><b>Operación lunes:</b> toda obra menor iniciada debe dejar la sucursal operando sin falta el lunes.</li>
                 </ul>
               </article>
@@ -1153,103 +1156,139 @@
             <h3>2. Macro de Fichero y Carátula</h3>
             <div class="guia-grid">
               <article class="guia-box">
-                <h4>Limpieza y búsqueda previa</h4>
+                <h4>Limpieza y guardado</h4>
                 <ol class="guia-ol">
-                  <li>Antes de capturar cualquier dato, pulsa <b>Limpiar</b> y <b>Limpiar fichero</b>.</li>
-                  <li>Enseguida pulsa <b>Buscar</b> para que la hoja quede limpia y lista.</li>
-                  <li>Al terminar la captura, pulsa <b>Guardar_Empresa</b> para que genere y entregue los dos archivos resultantes.</li>
+                  <li>Antes de capturar, pulsa <b>Limpiar</b> y <b>Limpiar fichero</b>.</li>
+                  <li>Pulsa <b>Buscar</b> para dejar la hoja lista.</li>
+                  <li>Al terminar, pulsa <b>Guardar_Empresa</b> para generar el Fichero y la Carátula.</li>
                 </ol>
               </article>
 
               <article class="guia-box">
-                <h4>Cómo sacar la Posición y llenar campos</h4>
+                <h4>Posición y columnas a llenar</h4>
                 <ol class="guia-ol">
-                  <li>Abre la pestaña <b>Conceptos_Texto largo</b>, busca el concepto y copia su código <b>COD HOMO 2025</b>.</li>
-                  <li>Busca ese código en <b>Cat. Mat. GMI_inversión_pesos</b> (o en <b>Cat._GMI_inversión_pesos_fronte</b> si aplica frontera) para obtener el número de <b>Posición</b>.</li>
-                  <li>Llena únicamente <b>GPS</b>, <b>CR</b>, <b>Posición</b> y <b>Cantidad</b>. Si el trabajo aplica costo fronterizo, pon el <b>CR</b> ahí y repítelo también en <b>CR_Fronterizo</b>.</li>
+                  <li>En <b>Conceptos_Texto largo</b> busca el concepto y copia su <b>COD HOMO 2025</b>.</li>
+                  <li>Búscalo en <b>Cat. Mat. GMI_inversión_pesos</b> (o <b>Cat._GMI_inversión_pesos_fronte</b> en frontera) para sacar la <b>Posición</b>.</li>
+                  <li>Llena únicamente <b>Posición (J)</b>, <b>Cantidad (N)</b>, <b>GPS (AQ)</b> y <b>CR (AW)</b>. Si es frontera, repite el CR en <b>CR_Fronterizo (AL)</b>.</li>
                 </ol>
               </article>
             </div>
 
             <div class="guia-shots-wrap">
               <div class="guia-shots-head">
-                <h4>Referencia visual · Hoja "Fichero del proveedor"</h4>
-                <span>Haz clic en cualquier captura para ampliarla</span>
+                <h4>Hoja "Fichero del proveedor"</h4>
+                <span>Clic en la imagen para ampliar</span>
               </div>
               <div class="guia-shots-grid">
-                <figure class="guia-shot-card" onclick="openGuiaImageZoom('/brand/guia-fichero-1.png','Columnas A–O: Posición (J), Cantidad (N) y pestañas de catálogos inferiores')">
+                <figure class="guia-shot-card" onclick="openGuiaImageZoom('/brand/guia-fichero-1.png?v=20261217t','Posición (J), Cantidad (N) y pestañas de catálogos')">
                   <div class="guia-shot-img-wrap">
-                    <img src="/brand/guia-fichero-1.png" alt="Fichero del proveedor columnas A a O: Posición y Cantidad" loading="lazy">
+                    <img src="/brand/guia-fichero-1.png?v=20261217t" alt="Posición columna J, Cantidad columna N y pestañas de catálogos" loading="lazy">
                   </div>
-                  <figcaption>
-                    <strong>1. Posición (J), Cantidad (N) y pestañas</strong>
-                    <small>Ubica <b>Posición</b> (col. J), <b>Cantidad</b> (col. N) y abajo las pestañas <i>Conceptos_Texto largo</i> y catálogos.</small>
-                  </figcaption>
                 </figure>
 
-                <figure class="guia-shot-card" onclick="openGuiaImageZoom('/brand/guia-fichero-2.png','Columnas AF–AL: CR_Fronterizo (AL) cuando aplica costo fronterizo')">
+                <figure class="guia-shot-card" onclick="openGuiaImageZoom('/brand/guia-fichero-2.png?v=20261217t','CR_Fronterizo (AL) cuando aplica tarifa fronteriza')">
                   <div class="guia-shot-img-wrap">
-                    <img src="/brand/guia-fichero-2.png" alt="Fichero del proveedor columnas AF a AL: CR Fronterizo" loading="lazy">
+                    <img src="/brand/guia-fichero-2.png?v=20261217t" alt="CR_Fronterizo columna AL" loading="lazy">
                   </div>
-                  <figcaption>
-                    <strong>2. CR_Fronterizo (col. AL)</strong>
-                    <small>Si la sucursal aplica tarifa fronteriza, repite el <b>CR</b> en la columna <b>CR_Fronterizo</b> (AL).</small>
-                  </figcaption>
                 </figure>
 
-                <figure class="guia-shot-card" onclick="openGuiaImageZoom('/brand/guia-fichero-3.png','Columnas AP–AY: GPS (AQ) y CR (AW)')">
+                <figure class="guia-shot-card" onclick="openGuiaImageZoom('/brand/guia-fichero-3.png?v=20261217t','GPS (AQ) y CR (AW)')">
                   <div class="guia-shot-img-wrap">
-                    <img src="/brand/guia-fichero-3.png" alt="Fichero del proveedor columnas AP a AY: GPS y CR" loading="lazy">
+                    <img src="/brand/guia-fichero-3.png?v=20261217t" alt="GPS columna AQ y CR columna AW" loading="lazy">
                   </div>
-                  <figcaption>
-                    <strong>3. GPS (col. AQ) y CR (col. AW)</strong>
-                    <small>A la derecha de la hoja captura <b>GPS</b> (col. AQ) y <b>CR</b> (col. AW) para que la macro llene el resto.</small>
-                  </figcaption>
                 </figure>
               </div>
             </div>
           </section>
 
-          <section class="guia-sec" data-guia-group="docs">
-            <h3>3. Documentos extra y cierre administrativo</h3>
+          <section class="guia-sec" data-guia-group="generador">
+            <h3>3. Cómo se hace el Generador</h3>
             <div class="guia-grid">
               <article class="guia-box">
-                <h4>Accesos y extras en sitio</h4>
+                <h4>Pestaña <code>ESTIMACIÓN</code> (resumen base)</h4>
+                <ol class="guia-ol">
+                  <li>Llena el encabezado (<code>C4:C7</code>): <b>Obra</b>, <b>CR y Sucursal</b>, <b>Ciudad</b> y <b>Estado</b>.</li>
+                  <li>Desde la fila <b>10</b> captura cada concepto: <b>Clave</b> (col. B), <b>Concepto</b> (C), <b>Unidad</b> (D), <b>Volumen</b> (E) y <b>P. Unitario</b> (F). El importe (G) y el total sin IVA se calculan solos.</li>
+                </ol>
+              </article>
+
+              <article class="guia-box">
+                <h4>Una pestaña por clave + fotos</h4>
+                <ol class="guia-ol">
+                  <li>Duplica una hoja de concepto, renombra la pestaña con la <b>Clave</b> y escríbela en <b><code>B11</code></b>: los datos de obra, concepto, unidad, volumen (<code>H17</code>) y número de hoja (<code>K7</code>) se jalan solos con <code>XLOOKUP</code>.</li>
+                  <li>Cada pestaña incluye 3 bloques: <b>Números Generadores</b> (volumetría y firmas), <b>Croquis de Ubicación</b> (ubicación del trabajo) y <b>Reporte Fotográfico</b> (evidencias; puedes llenarlo automático con <b>Fotos IA</b>).</li>
+                  <li>Al terminar, guarda el archivo en <b>Excel (.xlsx)</b> y expórtalo completo a <b>PDF</b> para el cierre.</li>
+                </ol>
+              </article>
+            </div>
+          </section>
+
+          <section class="guia-sec" data-guia-group="docs">
+            <h3>4. Accesos, ejecución y cierre administrativo</h3>
+            <div class="guia-grid">
+              <article class="guia-box">
+                <h4>Accesos, Acta de Inicio y evidencias en sitio</h4>
                 <ul>
-                  <li><b>Accesos:</b> se solicitan con anticipación (48 horas antes) con formato de acceso, vigencia, horario y sucursal/CR.</li>
-                  <li><b>INEs:</b> se adjuntan para accesos cuando aplique.</li>
-                  <li><b>Cartas responsivas:</b> se integran cuando aplique (por ejemplo, entrega de llaves, horarios especiales o condiciones de sitio).</li>
+                  <li><b>Accesos (48 h antes):</b> formato de acceso + <b>INEs</b> (siempre aplican).</li>
+                  <li><b>Extras de acceso según sitio:</b> <b>SUA o alta</b>, <b>comprobante de pago del SUA</b> y <b>Carta Responsiva</b> (fuera de horario o préstamo de llaves).</li>
+                  <li><b>Acta de Inicio:</b> firmarla nosotros y enviarla al encargado regional para su firma.</li>
+                  <li><b>Fotos obligatorias:</b> tomar fotografías de <b>cada paso del proceso</b> durante toda la obra (con fecha y hora); cada etapa debe quedar evidenciada.</li>
                 </ul>
               </article>
 
               <article class="guia-box">
-                <h4>Cierre, reporte final y cobranza</h4>
+                <h4>Expediente de cierre (máx. 10 días naturales)</h4>
+                <ol class="guia-ol">
+                  <li><b>Acta de Inicio</b> firmada y <b>Acta de Entrega</b> (PDF).</li>
+                  <li><b>Generador</b> (Excel y PDF).</li>
+                  <li><b>Carátula</b> (Excel y PDF).</li>
+                  <li><b>Fichero del proveedor</b> (Excel).</li>
+                  <li><b>Reporte Final</b> (presentación / PDF con imágenes de todo el proceso).</li>
+                  <li><b>Cadena de correo</b> (PDF), <b>Certificación</b> (PDF) y <b>Accesos</b> (PDF).</li>
+                </ol>
+              </article>
+            </div>
+          </section>
+
+          <section class="guia-sec" data-guia-group="extra">
+            <h3>5. Extraordinarios</h3>
+            <div class="guia-grid">
+              <article class="guia-box">
+                <h4>Costos fuera de preciario y kilometraje</h4>
                 <ul>
-                  <li><b>Reporte final:</b> siempre se entrega como parte de los documentos de cierre; es una presentación con imágenes del trabajo (puedes armarla desde el módulo correspondiente de la app).</li>
-                  <li><b>Soporte de cierre y cobro:</b> se respaldan actas (inicio/entrega), carátula, fichero, generadores, <b>comprobantes de pago</b> y <b>SUAs</b>.</li>
+                  <li><b>Fuera de preciario:</b> si algún costo no está en catálogo, justificar el precio y enviar correo con <b>solicitud de validación del costo</b> antes de meterlo al cierre.</li>
+                  <li><b>Validación de KM (foráneas):</b> solicitar autorización de kilometraje al supervisor adjuntando el <b>Formato de Solicitud KM</b>.</li>
+                </ul>
+              </article>
+
+              <article class="guia-box">
+                <h4>Cambios en sitio y materiales especiales</h4>
+                <ul>
+                  <li><b>Visita fallida o cambio de alcance:</b> levantar minuta + fotos con flexómetro y fecha/hora, enviarla por correo y esperar la opción autorizada por escrito.</li>
+                  <li><b>Material especial / resguardo:</b> en pedidos especiales (ej. Interceramic) pedir ampliación de plazo con folio, y validar qué material ya está en resguardo en sucursal antes de ir.</li>
                 </ul>
               </article>
             </div>
           </section>
 
           <section class="guia-sec" data-guia-group="app">
-            <h3>4. Uso de la app y criterios de organización</h3>
+            <h3>6. Uso de la app</h3>
             <div class="guia-grid">
               <article class="guia-box">
-                <h4>Separación de estatus y vistas</h4>
+                <h4>Operación diaria</h4>
                 <ul>
-                  <li><b>Calendario:</b> agenda de visitas con horario, inicios, compromisos y alertas vencidas (con vistas <b>Mes</b> y <b>Agenda</b>, más saltos a <b>Hoy</b> y <b>Mañana</b>).</li>
-                  <li><b>Activas:</b> únicamente asignaciones en trámite, en obra o en pausa; cada fila muestra lo esencial y al abrirla se ve la <b>línea de tiempo vertical</b> con la <b>bitácora</b> al final.</li>
-                  <li><b>Completadas y Canceladas:</b> separadas con filtros y doble vista <b>Resumen | Gantt</b>.</li>
+                  <li><b>Calendario:</b> visitas en formato 24 h ajustadas a tu zona horaria, inicios, compromisos y vencimientos de certificación (+2 d) y cierre (+10 d).</li>
+                  <li><b>Activas:</b> asignaciones en trámite, obra o pausa; al abrir una fila ves la <b>línea de tiempo vertical</b> y la <b>bitácora</b>. Al marcar <b>Cierre enviado</b> pasa directo a Completadas con los 7 documentos.</li>
+                  <li><b>Completadas y Canceladas:</b> historial con doble vista <b>Resumen | Gantt</b>.</li>
                 </ul>
               </article>
 
               <article class="guia-box">
-                <h4>Gastos, proyecciones y Manto</h4>
+                <h4>Costos, proyecciones y Manto</h4>
                 <ul>
-                  <li><b>Gastos:</b> registra movimientos por UDA para mantener actualizado el costo y la utilidad.</li>
-                  <li><b>Proyecciones:</b> revisa cortes mensuales y simula escenarios de cuadrilla propia vs. proveedor.</li>
-                  <li><b>Manto:</b> módulo independiente para generar reportes preventivos con evidencias Antes / Después.</li>
+                  <li><b>Gastos:</b> registra movimientos por asignación para mantener costo y utilidad al día.</li>
+                  <li><b>Proyecciones:</b> cortes mensuales y simulador de cuadrilla propia vs. proveedor.</li>
+                  <li><b>Manto:</b> reportes preventivos Antes / Después y calendario independiente de levantamientos.</li>
                 </ul>
               </article>
             </div>
