@@ -4565,3 +4565,15 @@ body[data-reactivate="false"] [data-reactivar-uda] {
   background: #EDF2FA;
   color: #0A2246;
 }
+
+
+/* v39 — Galería de 2 columnas para las 4 capturas del Generador */
+.guia-shots-grid.guia-shots-2col {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 14px !important;
+}
+@media (max-width: 900px) {
+  .guia-shots-grid.guia-shots-2col {
+    grid-template-columns: 1fr !important;
+  }
+}
