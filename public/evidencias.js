@@ -736,4 +736,47 @@
       if (btn) btn.disabled = false;
     }
   };
+
+
+  /* ---------- 5. Arrastrar y soltar fotos en toda la pestaña Fotos sitio ---------- */
+  function initEvidenciasDragDrop() {
+    var pane = el('tab-evidencias');
+    if (!pane || pane.__evDndBound) return;
+    pane.__evDndBound = true;
+    var depth = 0;
+
+    pane.addEventListener('dragenter', function (e) {
+      if (!e.dataTransfer || Array.from(e.dataTransfer.types || []).indexOf('Files') === -1) return;
+      e.preventDefault();
+      depth++;
+      pane.classList.add('is-ev-dragover');
+    });
+
+    pane.addEventListener('dragover', function (e) {
+      if (!e.dataTransfer || Array.from(e.dataTransfer.types || []).indexOf('Files') === -1) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+    });
+
+    pane.addEventListener('dragleave', function (e) {
+      if (!e.dataTransfer || Array.from(e.dataTransfer.types || []).indexOf('Files') === -1) return;
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) pane.classList.remove('is-ev-dragover');
+    });
+
+    pane.addEventListener('drop', function (e) {
+      if (!e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
+      e.preventDefault();
+      depth = 0;
+      pane.classList.remove('is-ev-dragover');
+      var files = Array.from(e.dataTransfer.files);
+      window.onEvidenciaFilesSelected({ target: { files: files, value: '' } });
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initEvidenciasDragDrop);
+  } else {
+    initEvidenciasDragDrop();
+  }
 })();

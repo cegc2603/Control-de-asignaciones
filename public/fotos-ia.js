@@ -1997,6 +1997,15 @@
       }
     }
     downloadBlobFallback(blob, filename);
+    // Si es un Excel generado (.xlsx), respaldarlo automáticamente en el Expediente (Generador)
+    if (/\.xlsx$/i.test(filename) && state.udaCode && window.ExpedienteDrive && typeof window.ExpedienteDrive.uploadGeneratedBlob === 'function') {
+      window.ExpedienteDrive.uploadGeneratedBlob(state.udaCode, 'generador', blob, filename).then(function (ok) {
+        if (ok) {
+          var badge = el('fia-drive-sync-status');
+          if (badge) badge.textContent = 'Generador guardado automáticamente en Expediente (Drive).';
+        }
+      });
+    }
     return filename;
   }
 

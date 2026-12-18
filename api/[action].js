@@ -1093,6 +1093,86 @@ async function handleMantoLevantamientos(req, res, session) {
 }
 
 
+
+async function handleExpedienteDrive(req, res, session) {
+ const ctx = await fetchSessionAndSysConfig(session);
+ if (!ctx.ok) return res.status(ctx.status).json({ error: ctx.error });
+ const account = enrichAccountInfo(ctx.account, ctx.config);
+ if (account.isProvider) {
+  return res.status(403).json({ error: 'Expediente documental no habilitado para cuentas de proveedor.' });
+ }
+
+ const webhookUrl = String(process.env.GDRIVE_WEBHOOK_URL || ctx.config.driveWebhookUrl || '').trim();
+ const webhookToken = String(process.env.GDRIVE_WEBHOOK_TOKEN || ctx.config.driveWebhookSecret || '').trim();
+ if (!webhookUrl || !webhookToken) {
+  return res.status(500).json({ error: 'Faltan GDRIVE_WEBHOOK_URL o GDRIVE_WEBHOOK_TOKEN en Vercel.' });
+ }
+
+ const body = req.body || {};
+ const subAction = String(body.subAction || 'list').trim().toLowerCase();
+ const udaCode = String(body.uda || '').trim();
+ if (!udaCode || INTERNAL_CODES.has(udaCode)) {
+  return res.status(400).json({ error: 'Código de asignación inválido.' });
+ }
+
+ const allUdas = (ctx.stateData?.udas || []).filter(u => u && u.uda !== SYS_CONFIG_CODE);
+ const targetUda = allUdas.find(u => u.uda === udaCode) || {
+  uda: udaCode,
+  sucursal: String(body.sucursal || '').trim(),
+  cr: String(body.cr || '').trim()
+ };
+
+ const payload = {
+  token: webhookToken,
+  secret: webhookToken,
+  tipo: 'expediente',
+  action: subAction,
+  uda: targetUda.uda,
+  sucursal: targetUda.sucursal || '',
+  cr: targetUda.cr || ''
+ };
+
+ if (subAction === 'upload') {
+  const slot = String(body.slot || 'extras').trim().slice(0, 40);
+  const kind = String(body.kind || 'file').trim().slice(0, 20);
+  const name = String(body.name || 'archivo').trim().slice(0, 140);
+  const mimeType = String(body.mimeType || 'application/octet-stream').trim().slice(0, 120);
+  const base64 = String(body.base64 || '').replace(/^data:[^;]+;base64,/, '').trim();
+  if (!base64 || base64.length > 4800000) {
+   return res.status(400).json({ error: 'El archivo está vacío o supera el límite de ~3.5 MB por subida web.' });
+  }
+  payload.slot = slot;
+  payload.kind = kind;
+  payload.name = name;
+  payload.mimeType = mimeType;
+  payload.base64 = base64;
+  payload.autor = account.username || 'operacion';
+ } else if (subAction === 'delete') {
+  const fileId = String(body.fileId || '').trim();
+  if (!fileId || !/^[a-zA-Z0-9_-]{10,120}$/.test(fileId)) {
+   return res.status(400).json({ error: 'Identificador de archivo inválido.' });
+  }
+  payload.fileId = fileId;
+ }
+
+ try {
+  const r = await fetch(webhookUrl, {
+   method: 'POST',
+   headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+   redirect: 'follow',
+   body: JSON.stringify(payload),
+   signal: AbortSignal.timeout(35000)
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || d.ok === false) {
+   return res.status(502).json({ error: d.error || 'Error al sincronizar el expediente con Google Drive.' });
+  }
+  return res.status(200).json(d);
+ } catch (err) {
+  return res.status(504).json({ error: 'Tiempo agotado al conectar con Google Drive. Intenta de nuevo.' });
+ }
+}
+
 async function handleGastosDriveUpload(req, res, session) {
  const ctx = await fetchSessionAndSysConfig(session);
  if (!ctx.ok) return res.status(ctx.status).json({ error: ctx.error });
@@ -1176,6 +1256,7 @@ export default async function handler(req,res){
  if(action==='provider-photo-download')return handleProviderPhotos(req,res,session,'download');
  if(action==='manto-levantamientos')return handleMantoLevantamientos(req,res,session);
  if(action==='gastos-drive-upload')return handleGastosDriveUpload(req,res,session);
+ if(action==='expediente-drive')return handleExpedienteDrive(req,res,session);
 
  // Bloquear IA a cuentas de proveedor verificando su perfil primero
  if(['classify-photos','manto-classify','manto-consolidate'].includes(action)){

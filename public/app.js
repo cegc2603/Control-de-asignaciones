@@ -2716,6 +2716,7 @@ function openDrawer(idx) {
     if (typeof updateDrawerChecklistMeter === 'function') updateDrawerChecklistMeter();
     if (typeof syncDrawerMapsBtn === 'function') syncDrawerMapsBtn(u);
     if (typeof initEvidenciasForDrawer === 'function') initEvidenciasForDrawer(u);
+    if (window.ExpedienteDrive && typeof window.ExpedienteDrive.initForDrawer === 'function') window.ExpedienteDrive.initForDrawer(u);
     if (typeof initFotosIaForDrawer === 'function') initFotosIaForDrawer(u);
     switchDrawerTab('tab-fechas');
     recalcDatesInDrawer();
@@ -2931,6 +2932,9 @@ function createUda() {
     if (typeof selectedFilters !== 'undefined') selectedFilters = new Set(['ALL']);
     document.getElementById('searchInput').value = '';
     saveData();
+    if (window.ExpedienteDrive && typeof window.ExpedienteDrive.ensureFolderForUda === 'function') {
+        window.ExpedienteDrive.ensureFolderForUda(newUda);
+    }
     renderAll();
     closeNewUdaModal();
     openDrawer(0);

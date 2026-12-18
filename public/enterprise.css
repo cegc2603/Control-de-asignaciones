@@ -4819,3 +4819,230 @@ body[data-reactivate="false"] [data-reactivar-uda] {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+
+/* ============================================================================
+   v52 — EXPEDIENTE DOCUMENTAL POR ARCHIVOS + DRAG & DROP EN FOTOS SITIO
+   ============================================================================ */
+#tab-evidencias.is-ev-dragover {
+  outline: 2.5px dashed #2563eb;
+  outline-offset: -4px;
+  background: #eff6ff;
+  border-radius: 10px;
+}
+#work-expediente .exp-slots-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+#work-expediente .exp-loading {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 18px;
+  color: #64748b;
+  font-size: 12.5px;
+}
+#work-expediente .exp-slot-card {
+  border: 1px solid #dbe4f0;
+  border-radius: 10px;
+  background: #ffffff;
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+#work-expediente .exp-slot-card.is-complete {
+  border-color: #86efac;
+  background: #f0fdf4;
+}
+#work-expediente .exp-slot-card.is-partial {
+  border-color: #fde68a;
+  background: #fffbeb;
+}
+#work-expediente .exp-slot-card.is-extras {
+  grid-column: 1 / -1;
+  border-style: dashed;
+  background: #f8fafc;
+}
+#work-expediente .exp-slot-card.is-dragover {
+  border-color: #2563eb;
+  background: #eff6ff;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, .18);
+}
+#work-expediente .exp-slot-card.is-busy {
+  opacity: .72;
+  pointer-events: none;
+}
+#work-expediente .exp-slot-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+}
+#work-expediente .exp-slot-title-wrap {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+#work-expediente .exp-slot-title-wrap strong {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.25;
+}
+#work-expediente .exp-slot-title-wrap small {
+  font-size: 10.5px;
+  color: #64748b;
+}
+#work-expediente .exp-slot-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 99px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+#work-expediente .exp-badge-ok {
+  background: #dcfce7;
+  color: #15803d;
+}
+#work-expediente .exp-badge-half {
+  background: #fef3c7;
+  color: #b45309;
+}
+#work-expediente .exp-badge-pend {
+  background: #f1f5f9;
+  color: #64748b;
+}
+#work-expediente .exp-badge-opt {
+  background: #e2e8f0;
+  color: #475569;
+}
+#work-expediente .exp-slot-bar {
+  height: 5px;
+  width: 100%;
+  background: #e2e8f0;
+  border-radius: 99px;
+  overflow: hidden;
+}
+#work-expediente .exp-slot-bar > i {
+  display: block;
+  height: 100%;
+  background: #16a34a;
+  border-radius: 99px;
+  transition: width .25s ease;
+}
+#work-expediente .exp-slot-card.is-partial .exp-slot-bar > i {
+  background: #22c55e;
+}
+#work-expediente .exp-slot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+#work-expediente .exp-up-btn {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background .12s, border-color .12s;
+}
+#work-expediente .exp-up-btn:hover {
+  border-color: #2563eb;
+  color: #1d4ed8;
+  background: #eff6ff;
+}
+#work-expediente .exp-up-btn.is-done {
+  border-color: #86efac;
+  background: #dcfce7;
+  color: #15803d;
+}
+#work-expediente .exp-file-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 2px;
+}
+#work-expediente .exp-file-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(255, 255, 255, .85);
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 3px 6px;
+}
+#work-expediente .exp-file-open {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  text-align: left;
+}
+#work-expediente .exp-kind-pill {
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+#work-expediente .exp-kind-pill.is-pdf {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+#work-expediente .exp-kind-pill.is-xls {
+  background: #dcfce7;
+  color: #15803d;
+}
+#work-expediente .exp-kind-pill.is-other {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+#work-expediente .exp-file-name {
+  font-size: 11px;
+  font-weight: 600;
+  color: #0f172a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#work-expediente .exp-file-dl {
+  font-size: 10px;
+  font-weight: 700;
+  color: #1d4ed8;
+  text-decoration: none;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: #eff6ff;
+  flex-shrink: 0;
+}
+#work-expediente .exp-file-rm {
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 3px;
+  flex-shrink: 0;
+}
+#work-expediente .exp-file-rm:hover {
+  color: #dc2626;
+}
+@media (max-width: 640px) {
+  #work-expediente .exp-slots-grid {
+    grid-template-columns: 1fr;
+  }
+}
