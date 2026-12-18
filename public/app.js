@@ -2736,6 +2736,16 @@ function openDrawer(idx) {
     requestAnimationFrame(()=>{if(udas[selectedUdaIndex]?.uda===u.uda)centerCalendarOnUda(u.uda);});
 }
 
+window.syncDrawerBaselineCheckboxes = function () {
+    if (typeof drawerBaseline === 'object' && drawerBaseline && typeof readDrawerState === 'function') {
+        const cur = readDrawerState();
+        ['vobo', 'accesos', 'cert', 'caratula', 'actaIni', 'actaEnt', 'ppt'].forEach(k => {
+            if (k in cur) drawerBaseline[k] = cur[k];
+        });
+        if (typeof updateDrawerDirtyState === 'function') updateDrawerDirtyState();
+    }
+};
+
 function closeDrawer() {
     if (typeof closeFiaPhotoViewer === 'function') closeFiaPhotoViewer();
     for(const row of document.querySelectorAll('.is-selected[data-uda]'))row.classList.remove('is-selected');
@@ -2873,7 +2883,7 @@ async function saveDrawerChanges() {
     }
     const validationError = Core.validateRecord('udas', u);
     if (validationError) return showDrawerError(validationError);
-    if(Core.equal(udas[selectedUdaIndex],u)&&!dirty&&!pendingWrite){updateDrawerStatus('No hay cambios para guardar.');return;}
+    if(Core.equal(udas[selectedUdaIndex],u)&&!dirty&&!pendingWrite){if(typeof readDrawerState==='function')drawerBaseline=readDrawerState();updateDrawerStatus('Cambios guardados.');return;}
     udas[selectedUdaIndex] = u;
     setDrawerSaving(true);
     try{

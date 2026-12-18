@@ -115,6 +115,7 @@
     folderUrl: '',
     folderName: '',
     files: [],
+    expandedSlots: {},
     loadedFromDrive: false,
     loading: false,
     uploadingSlot: ''
@@ -283,6 +284,10 @@
     if (meter) meter.textContent = completedSlots + ' / ' + reqSlots.length;
     if (fill) fill.style.width = overallPct + '%';
 
+    if (typeof window.syncDrawerBaselineCheckboxes === 'function') {
+      window.syncDrawerBaselineCheckboxes();
+    }
+
     if (persistToTable && state.loadedFromDrive && state.udaCode) {
       writeExpProgressCache(state.udaCode, {
         states: slotStates,
@@ -364,17 +369,27 @@
         }).join('') + '</div>';
       }
 
-      return '<div class="' + cardCls + '" data-exp-drop-slot="' + slot.id + '">' +
-        '<div class="exp-slot-top">' +
-          '<div class="exp-slot-title-wrap">' +
-            '<strong>' + esc(slot.title) + '</strong>' +
-            '<small>' + esc(slot.hint) + '</small>' +
+      var isOpen = Boolean(state.expandedSlots[slot.id] || isBusy);
+      var countPill = info.files.length ? ('<span class="exp-file-cnt">' + info.files.length + '</span>') : '';
+      return '<div class="' + cardCls + (isOpen ? ' is-open' : ' is-collapsed') + '" data-exp-drop-slot="' + slot.id + '">' +
+        '<div class="exp-slot-head" data-exp-toggle="' + slot.id + '" role="button" tabindex="0" title="Clic para expandir o contraer · También puedes arrastrar archivos aquí">' +
+          '<div class="exp-slot-top">' +
+            '<div class="exp-slot-title-wrap">' +
+              '<span class="exp-chev">' + (isOpen ? '▾' : '▸') + '</span>' +
+              '<strong>' + esc(slot.title) + '</strong>' +
+              countPill +
+            '</div>' +
+            statusBadge +
           '</div>' +
-          statusBadge +
+          barHtml +
         '</div>' +
-        barHtml +
-        '<div class="exp-slot-actions">' + actionBtns + '</div>' +
-        filesHtml +
+        (isOpen
+          ? ('<div class="exp-slot-body">' +
+              '<small class="exp-slot-hint">' + esc(slot.hint) + '</small>' +
+              '<div class="exp-slot-actions">' + actionBtns + '</div>' +
+              filesHtml +
+            '</div>')
+          : '') +
       '</div>';
     }).join('');
   }
@@ -553,6 +568,7 @@
       state.udaObj = u;
       if (changed) {
         state.files = [];
+        state.expandedSlots = {};
         state.loadedFromDrive = false;
         state.folderUrl = '';
         state.folderName = '';
@@ -563,6 +579,14 @@
     },
     refresh: function () {
       loadExpedienteForCurrentUda(false);
+    },
+    toggleAll: function () {
+      var anyOpen = SLOTS.some(function (s) { return !!state.expandedSlots[s.id]; });
+      state.expandedSlots = {};
+      if (!anyOpen) {
+        SLOTS.forEach(function (s) { state.expandedSlots[s.id] = true; });
+      }
+      renderExpedienteUI(false);
     },
     ensureFolderForUda: function (u) {
       if (!u || !u.uda) return;
@@ -631,6 +655,13 @@
   }
 
   document.addEventListener('click', function (ev) {
+    var toggleEl = ev.target.closest('[data-exp-toggle]');
+    if (toggleEl) {
+      var sId = toggleEl.getAttribute('data-exp-toggle');
+      state.expandedSlots[sId] = !state.expandedSlots[sId];
+      renderExpedienteUI(false);
+      return;
+    }
     var upBtn = ev.target.closest('[data-exp-upload]');
     if (upBtn) {
       var slotId = upBtn.getAttribute('data-exp-upload');

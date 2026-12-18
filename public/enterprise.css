@@ -5051,3 +5051,68 @@ body[data-reactivate="false"] [data-reactivar-uda] {
 .ticks i.half {
   background: #f59e0b !important;
 }
+
+
+/* ============================================================================
+   v57 — TARJETAS COMPACTAS Y CONTRAÍBLES EN EXPEDIENTE DOCUMENTAL
+   ============================================================================ */
+#work-expediente .exp-slots-grid {
+  gap: 7px;
+  align-items: start;
+}
+#work-expediente .exp-slot-card {
+  padding: 0;
+  gap: 0;
+}
+#work-expediente .exp-slot-head {
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  user-select: none;
+}
+#work-expediente .exp-slot-head:hover {
+  background: rgba(15, 23, 42, .025);
+}
+#work-expediente .exp-slot-title-wrap {
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+}
+#work-expediente .exp-chev {
+  font-size: 11px;
+  color: #64748b;
+  width: 10px;
+  flex-shrink: 0;
+}
+#work-expediente .exp-slot-title-wrap strong {
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#work-expediente .exp-file-cnt {
+  font-size: 10px;
+  font-weight: 700;
+  color: #475569;
+  background: rgba(148, 163, 184, .22);
+  padding: 0 5px;
+  border-radius: 99px;
+  flex-shrink: 0;
+}
+#work-expediente .exp-slot-bar {
+  height: 4px;
+}
+#work-expediente .exp-slot-body {
+  padding: 0 10px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-top: 1px solid rgba(148, 163, 184, .18);
+  padding-top: 7px;
+}
+#work-expediente .exp-slot-hint {
+  font-size: 10.5px;
+  color: #64748b;
+}
