@@ -273,7 +273,11 @@ function renderCompletadasView() {
         const utilIva = Math.round((ventaIva - uG) * 100) / 100;
         vTotIva += ventaIva;
         gTot += uG;
-        const docsCount = [u.vobo, u.accesos, u.cert, u.caratula, u.actaIni, u.actaEnt, u.ppt].filter(Boolean).length;
+        const expProg2 = (typeof window.getExpedienteProgressForUda === 'function')
+            ? window.getExpedienteProgressForUda(u)
+            : { count: [u.vobo, u.accesos, u.cert, u.caratula, u.actaIni, u.actaEnt, u.ppt].filter(Boolean).length, total: 7 };
+        const docsCount = expProg2.count;
+        const docsTotal = expProg2.total;
 
         return `
             <tr data-row-uda="${escapeText(u.uda)}" style="cursor:pointer">
@@ -283,7 +287,7 @@ function renderCompletadasView() {
                 <td>${escapeText(u.prov || '---')}</td>
                 <td>${u.fIni ? formatShort(u.fIni) : '---'}</td>
                 <td>${u.fFin ? formatShort(u.fFin) : '---'}</td>
-                <td><span class="pill ${docsCount===7?'pill-green':'pill-amber'}">${docsCount}/7 docs</span></td>
+                <td><span class="pill ${docsCount===docsTotal?'pill-green':'pill-amber'}">${docsCount}/${docsTotal} docs</span></td>
                 <td>$${ventaNet.toLocaleString('es-MX', {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
                 <td><b>$${ventaIva.toLocaleString('es-MX', {minimumFractionDigits:2, maximumFractionDigits:2})}</b></td>
                 <td style="color:var(--red)">$${uG.toLocaleString('es-MX', {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
@@ -2152,8 +2156,12 @@ function renderAll() {
     list.forEach(u => {
         const isExp = !!expandedRows[u.uda];
         const info = computePhases(u);
-        const docFlags = [u.vobo, u.accesos, u.cert, u.caratula, u.actaIni, u.actaEnt, u.ppt];
-        const docsCount = docFlags.filter(Boolean).length;
+        const expProg = (typeof window.getExpedienteProgressForUda === 'function')
+            ? window.getExpedienteProgressForUda(u)
+            : { states: [u.vobo, u.accesos, u.cert, u.caratula, u.actaIni, u.actaEnt, u.ppt].map(f => f ? 'on' : ''), count: [u.vobo, u.accesos, u.cert, u.caratula, u.actaIni, u.actaEnt, u.ppt].filter(Boolean).length, total: 7 };
+        const docStates = expProg.states;
+        const docsCount = expProg.count;
+        const docsTotal = expProg.total;
         const isDim = ESTATUS_CANCEL.includes(u.estatus);
         const uiPhases = info.phases.filter(p => !String(p.cls || '').startsWith('p-pay'));
         const stLabel = displayStatus(u.estatus);
@@ -2178,8 +2186,8 @@ function renderAll() {
                         <div class="l"><i></i><span>${escapeText(stLabel)}</span></div>
                         ${shortNote ? `<div class="note ${info.tone}">${escapeText(shortNote)}</div>` : ''}
                     </div>
-                    <div class="docs" title="Documentos cumplidos: ${docsCount}/7">
-                        <div class="ticks">${docFlags.map(f => `<i class="${f ? 'on' : ''}"></i>`).join('')}</div>
+                    <div class="docs" title="Documentos cumplidos: ${docsCount}/${docsTotal}">
+                        <div class="ticks">${docStates.map(s => `<i class="${s}"></i>`).join('')}</div>
                     </div>
                 </div>
                 ${isExp ? uiPhases.map(p => `

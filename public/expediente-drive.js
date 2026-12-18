@@ -218,17 +218,55 @@
     return { files: files, doneCount: met, totalReq: totalReq, pct: pct, complete: met >= totalReq, shortcutComplete: false };
   }
 
+  var EXP_CACHE_KEY = 'bbva_exp_progress_v1';
+
+  function readExpProgressCache() {
+    try {
+      return JSON.parse(localStorage.getItem(EXP_CACHE_KEY) || '{}') || {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function writeExpProgressCache(udaCode, entry) {
+    if (!udaCode) return;
+    try {
+      var map = readExpProgressCache();
+      map[udaCode] = entry;
+      localStorage.setItem(EXP_CACHE_KEY, JSON.stringify(map));
+    } catch (_) {}
+  }
+
+  window.getExpedienteProgressForUda = function (u) {
+    if (!u || !u.uda) return { states: [], count: 0, total: 9 };
+    var map = readExpProgressCache();
+    var cached = map[u.uda];
+    if (cached && Array.isArray(cached.states) && cached.states.length) {
+      return cached;
+    }
+    var flags = [u.vobo, u.accesos, u.cert, u.caratula, u.actaIni, u.actaEnt, u.ppt];
+    return {
+      states: flags.map(function (f) { return f ? 'on' : ''; }),
+      count: flags.filter(Boolean).length,
+      total: 7
+    };
+  };
+
   function syncLegacyCheckboxes(persistToTable) {
     var reqSlots = SLOTS.filter(function (s) { return s.required; });
     var completedSlots = 0;
     var totalPctSum = 0;
-    var u = (Array.isArray(udas) && state.udaCode) ? udas.find(function (x) { return x.uda === state.udaCode; }) : null;
+    var slotStates = [];
+    var u = (typeof udas !== 'undefined' && Array.isArray(udas) && state.udaCode)
+      ? udas.find(function (x) { return x.uda === state.udaCode; })
+      : null;
     var changedUda = false;
 
     reqSlots.forEach(function (slot) {
       var info = computeSlotProgress(slot);
       if (info.complete) completedSlots++;
       totalPctSum += info.pct;
+      slotStates.push(info.complete ? 'on' : (info.pct > 0 ? 'half' : ''));
       (slot.legacyChecks || []).forEach(function (chk) {
         var box = el(chk.id);
         if (box) box.checked = info.complete;
@@ -245,9 +283,14 @@
     if (meter) meter.textContent = completedSlots + ' / ' + reqSlots.length;
     if (fill) fill.style.width = overallPct + '%';
 
-    // Actualizar bloques verdes de la tabla principal y guardar si cambió
-    if (changedUda) {
-      if (typeof saveData === 'function') saveData();
+    if (persistToTable && state.loadedFromDrive && state.udaCode) {
+      writeExpProgressCache(state.udaCode, {
+        states: slotStates,
+        count: completedSlots,
+        total: reqSlots.length,
+        updatedAt: Date.now()
+      });
+      if (changedUda && typeof saveData === 'function') saveData();
       if (typeof renderAll === 'function') renderAll();
     }
   }

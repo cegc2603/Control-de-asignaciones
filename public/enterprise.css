@@ -5046,3 +5046,8 @@ body[data-reactivate="false"] [data-reactivar-uda] {
     grid-template-columns: 1fr;
   }
 }
+
+/* v56 — Pastilla parcial (50%) en la columna de expediente de la tabla principal */
+.ticks i.half {
+  background: #f59e0b !important;
+}
