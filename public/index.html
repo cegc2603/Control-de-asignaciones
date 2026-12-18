@@ -2047,9 +2047,10 @@
   <div id="gastoModal" class="modal">
     <div class="modal-card">
       <div class="modal-head">
-        <h3>Capturar gasto</h3>
+        <h3 id="gasto-modal-title">Capturar gasto</h3>
         <button onclick="closeGastoModal()" class="x" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
       </div>
+      <input type="hidden" id="gasto-edit-id" value="">
       <div class="mf uda-combo" id="uda-combo-wrap">
         <label for="gasto-uda-search">Asignación (UDA)</label>
         <div class="uda-combo-input-wrap">
@@ -2094,7 +2095,31 @@
       </div>
       <div class="modal-foot">
         <button onclick="closeGastoModal()" class="btn btn-line">Cancelar</button>
-        <button onclick="saveNewGasto()" class="btn btn-primary">Guardar gasto</button>
+        <button id="gasto-save-btn" onclick="saveNewGasto()" class="btn btn-primary">Guardar gasto</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL VISTA PREVIA EVIDENCIA DE GASTO -->
+  <div id="gastoPreviewModal" class="modal" aria-label="Vista previa de comprobante">
+    <div class="modal-card" style="max-width:860px;width:95vw;max-height:92vh;display:flex;flex-direction:column">
+      <div class="modal-head">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0">
+          <h3 id="gasto-preview-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Vista previa</h3>
+          <span id="gasto-preview-counter" style="font-size:12px;color:var(--muted);white-space:nowrap"></span>
+        </div>
+        <button type="button" onclick="closeGastoPreviewModal()" class="x" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="gasto-preview-body" style="flex:1;min-height:420px;max-height:70vh;background:#0f172a;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;position:relative"></div>
+      <div class="modal-foot" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
+        <div style="display:flex;gap:6px">
+          <button type="button" id="gasto-preview-prev" class="btn btn-line btn-sm" onclick="stepGastoPreview(-1)"><i class="fa-solid fa-chevron-left"></i> Anterior</button>
+          <button type="button" id="gasto-preview-next" class="btn btn-line btn-sm" onclick="stepGastoPreview(1)">Siguiente <i class="fa-solid fa-chevron-right"></i></button>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <a id="gasto-preview-open" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-line btn-sm hidden"><i class="fa-solid fa-arrow-up-right-from-square"></i> Abrir en Drive</a>
+          <button type="button" onclick="closeGastoPreviewModal()" class="btn btn-primary btn-sm">Cerrar</button>
+        </div>
       </div>
     </div>
   </div>
@@ -2298,7 +2323,7 @@
 </div>
 <script src="/vendor/purify.min.js" defer></script>
 <script src="/sanitize.js?v=20261217d" defer></script>
-<script src="/app.js?v=20261218a" defer></script>
+<script src="/app.js?v=20261218b" defer></script>
 <script src="/cloud.js?v=20261216f" defer></script>
 <script src="/permissions-ui.js?v=20261217k" defer></script>
 <script src="/documents.js" defer></script>
@@ -2310,7 +2335,7 @@
 <script src="/mobile-ui.js?v=20261215f" defer></script>
 <script src="/mini-zip.js?v=20261215f" defer></script>
 <script src="/fotos-ia.js?v=20261218c" defer></script>
-<script src="/gastos-drive.js?v=20261218b" defer></script>
+<script src="/gastos-drive.js?v=20261218c" defer></script>
 <script src="/manto.js?v=20261216f" defer></script>
 <script src="/manto-calendario.js?v=20261217i" defer></script>
 <script src="/evidencias.js?v=20261217b" defer></script>

@@ -2,10 +2,15 @@
   'use strict';
 
   const MAX_FILES = 10;
-  const MAX_PDF_BYTES = 3 * 1024 * 1024; // 3 MB por PDF (límite seguro de Vercel)
-  const MAX_BATCH_B64 = 3400000; // ~2.5 MB en binario por petición
+  const MAX_PDF_BYTES = 3 * 1024 * 1024;
+  const MAX_BATCH_B64 = 3400000;
 
-  let pendingFiles = [];
+  let existingFiles = []; // [{ id, name, viewUrl, mimeType, uploadedAt }]
+  let pendingFiles = [];  // [{ file, name, isPdf, previewUrl }]
+  let lastSavedEvidencias = null;
+
+  let previewList = [];
+  let previewIndex = 0;
 
   function $(id) {
     return document.getElementById(id);
@@ -13,6 +18,18 @@
 
   function isPdfFile(file) {
     return file && (file.type === 'application/pdf' || /\.pdf$/i.test(file.name || ''));
+  }
+
+  function isPdfMeta(item) {
+    if (!item) return false;
+    return item.mimeType === 'application/pdf' || /\.pdf$/i.test(item.name || '');
+  }
+
+  function extractDriveId(item) {
+    if (item && item.id && /^[a-zA-Z0-9_-]{10,}$/.test(item.id)) return item.id;
+    const url = String((item && item.viewUrl) || '');
+    const m = url.match(/\/d\/([a-zA-Z0-9_-]{10,})/) || url.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
+    return m ? m[1] : '';
   }
 
   function setStatus(msg, isError) {
@@ -25,26 +42,194 @@
   function updateCount() {
     const el = $('gasto-fotos-count');
     if (!el) return;
-    el.textContent = pendingFiles.length
-      ? `${pendingFiles.length} archivo(s) listo(s) para Drive`
+    const total = existingFiles.length + pendingFiles.length;
+    el.textContent = total
+      ? `${total} archivo(s) (${existingFiles.length} en Drive, ${pendingFiles.length} nuevo(s))`
       : 'Opcional · máx. 10 archivos';
+  }
+
+  function openPreviewFromList(list, startIndex) {
+    if (!Array.isArray(list) || !list.length) return;
+    previewList = list;
+    previewIndex = Math.max(0, Math.min(startIndex || 0, list.length - 1));
+    renderPreviewModal();
+    const modal = $('gastoPreviewModal');
+    if (modal) modal.classList.add('open');
+  }
+
+  function renderPreviewModal() {
+    const item = previewList[previewIndex];
+    if (!item) return;
+
+    const titleEl = $('gasto-preview-title');
+    const counterEl = $('gasto-preview-counter');
+    const bodyEl = $('gasto-preview-body');
+    const prevBtn = $('gasto-preview-prev');
+    const nextBtn = $('gasto-preview-next');
+    const openLink = $('gasto-preview-open');
+
+    if (titleEl) titleEl.textContent = item.name || 'Comprobante';
+    if (counterEl) counterEl.textContent = previewList.length > 1 ? `${previewIndex + 1} / ${previewList.length}` : '';
+    if (prevBtn) prevBtn.disabled = previewIndex <= 0;
+    if (nextBtn) nextBtn.disabled = previewIndex >= previewList.length - 1;
+
+    if (openLink) {
+      if (item.viewUrl) {
+        openLink.href = item.viewUrl;
+        openLink.classList.remove('hidden');
+      } else {
+        openLink.classList.add('hidden');
+      }
+    }
+
+    if (!bodyEl) return;
+    bodyEl.innerHTML = '';
+
+    // Local preview (before uploading)
+    if (item.localUrl) {
+      if (item.isPdf) {
+        const iframe = document.createElement('iframe');
+        iframe.src = item.localUrl;
+        iframe.style.cssText = 'width:100%;height:70vh;border:none;background:#fff';
+        bodyEl.appendChild(iframe);
+      } else {
+        const img = document.createElement('img');
+        img.src = item.localUrl;
+        img.alt = item.name || 'Vista previa';
+        img.style.cssText = 'max-width:100%;max-height:70vh;object-fit:contain';
+        bodyEl.appendChild(img);
+      }
+      return;
+    }
+
+    // Google Drive preview (works for both images and PDFs)
+    const driveId = extractDriveId(item);
+    if (driveId) {
+      const iframe = document.createElement('iframe');
+      iframe.src = `https://drive.google.com/file/d/${driveId}/preview`;
+      iframe.allow = 'autoplay';
+      iframe.style.cssText = 'width:100%;height:70vh;border:none;background:#fff';
+      bodyEl.appendChild(iframe);
+      return;
+    }
+
+    const msg = document.createElement('div');
+    msg.style.cssText = 'color:#e2e8f0;padding:24px;text-align:center;font-size:14px';
+    msg.textContent = 'No se pudo cargar la vista previa integrada. Usa "Abrir en Drive".';
+    bodyEl.appendChild(msg);
+  }
+
+  window.closeGastoPreviewModal = function () {
+    const modal = $('gastoPreviewModal');
+    if (modal) modal.classList.remove('open');
+    const bodyEl = $('gasto-preview-body');
+    if (bodyEl) bodyEl.innerHTML = '';
+  };
+
+  window.stepGastoPreview = function (delta) {
+    const next = previewIndex + delta;
+    if (next < 0 || next >= previewList.length) return;
+    previewIndex = next;
+    renderPreviewModal();
+  };
+
+  window.openGastoEvidenciasPreview = function (gastoId) {
+    if (typeof gastos === 'undefined' || !Array.isArray(gastos)) return;
+    const g = gastos.find(x => x.id === gastoId);
+    if (!g) return;
+    const list = (typeof getGastoEvidenciasList === 'function')
+      ? getGastoEvidenciasList(g)
+      : (Array.isArray(g.evidencias) ? g.evidencias : []);
+    if (!list.length) return alert('Este gasto no tiene comprobantes adjuntos.');
+    openPreviewFromList(list.map(x => ({
+      id: x.id || '',
+      name: x.name || 'Comprobante',
+      viewUrl: x.viewUrl || '',
+      mimeType: x.mimeType || ''
+    })), 0);
+  };
+
+  function getCombinedModalPreviewList() {
+    const a = existingFiles.map(x => ({
+      id: x.id || '',
+      name: x.name || 'Archivo en Drive',
+      viewUrl: x.viewUrl || '',
+      mimeType: x.mimeType || ''
+    }));
+    const b = pendingFiles.map(x => ({
+      name: x.name,
+      isPdf: x.isPdf,
+      localUrl: x.previewUrl
+    }));
+    return a.concat(b);
   }
 
   function renderPreviews() {
     const wrap = $('gasto-fotos-preview');
     if (!wrap) return;
     wrap.innerHTML = '';
-    pendingFiles.forEach((item, idx) => {
+
+    // 1. Existing Drive files
+    existingFiles.forEach((item, idx) => {
       const box = document.createElement('div');
-      box.style.cssText = 'position:relative;width:64px;height:64px;border-radius:6px;overflow:hidden;border:1px solid #cbd5e1;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px;box-sizing:border-box';
+      box.title = `${item.name || 'Archivo en Drive'} (clic para vista previa)`;
+      box.style.cssText = 'position:relative;width:68px;height:68px;border-radius:6px;overflow:hidden;border:1px solid #93c5fd;background:#eff6ff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px;box-sizing:border-box;cursor:pointer';
+      box.onclick = () => openPreviewFromList(getCombinedModalPreviewList(), idx);
+
+      const pdf = isPdfMeta(item);
+      const driveId = extractDriveId(item);
+      if (!pdf && driveId) {
+        box.style.padding = '0';
+        const img = document.createElement('img');
+        img.src = `https://drive.google.com/thumbnail?id=${driveId}&sz=w200`;
+        img.alt = item.name || 'Foto';
+        img.style.cssText = 'width:100%;height:100%;object-fit:cover';
+        img.onerror = () => {
+          img.remove();
+          box.style.padding = '3px';
+          box.insertAdjacentHTML('afterbegin', '<i class="fa-solid fa-image" style="font-size:20px;color:#2563eb"></i>');
+        };
+        box.appendChild(img);
+      } else {
+        const icon = document.createElement('div');
+        icon.innerHTML = pdf
+          ? '<i class="fa-solid fa-file-pdf" style="font-size:20px;color:#dc2626"></i>'
+          : '<i class="fa-solid fa-file-image" style="font-size:20px;color:#2563eb"></i>';
+        const lbl = document.createElement('div');
+        lbl.textContent = item.name || 'Archivo';
+        lbl.style.cssText = 'font-size:9px;color:#1e3a8a;max-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px;text-align:center';
+        box.appendChild(icon);
+        box.appendChild(lbl);
+      }
+
+      const rm = document.createElement('button');
+      rm.type = 'button';
+      rm.textContent = '×';
+      rm.title = 'Quitar de este gasto';
+      rm.style.cssText = 'position:absolute;top:1px;right:1px;width:18px;height:18px;border:none;border-radius:50%;background:rgba(15,23,42,.8);color:#fff;font-size:12px;line-height:1;cursor:pointer';
+      rm.onclick = (e) => {
+        e.stopPropagation();
+        existingFiles.splice(idx, 1);
+        renderPreviews();
+      };
+      box.appendChild(rm);
+      wrap.appendChild(box);
+    });
+
+    // 2. Newly picked local files
+    pendingFiles.forEach((item, idx) => {
+      const combinedIdx = existingFiles.length + idx;
+      const box = document.createElement('div');
+      box.title = `${item.name} (clic para vista previa)`;
+      box.style.cssText = 'position:relative;width:68px;height:68px;border-radius:6px;overflow:hidden;border:1px solid #cbd5e1;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px;box-sizing:border-box;cursor:pointer';
+      box.onclick = () => openPreviewFromList(getCombinedModalPreviewList(), combinedIdx);
 
       if (item.isPdf) {
         const icon = document.createElement('div');
         icon.innerHTML = '<i class="fa-solid fa-file-pdf" style="font-size:20px;color:#dc2626"></i>';
         const lbl = document.createElement('div');
         lbl.textContent = item.name;
-        lbl.title = item.name;
-        lbl.style.cssText = 'font-size:9px;color:#334155;max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px;text-align:center';
+        lbl.style.cssText = 'font-size:9px;color:#334155;max-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px;text-align:center';
         box.appendChild(icon);
         box.appendChild(lbl);
       } else {
@@ -60,22 +245,23 @@
       rm.type = 'button';
       rm.textContent = '×';
       rm.title = 'Quitar archivo';
-      rm.style.cssText = 'position:absolute;top:1px;right:1px;width:18px;height:18px;border:none;border-radius:50%;background:rgba(15,23,42,.75);color:#fff;font-size:12px;line-height:1;cursor:pointer';
-      rm.onclick = () => {
+      rm.style.cssText = 'position:absolute;top:1px;right:1px;width:18px;height:18px;border:none;border-radius:50%;background:rgba(15,23,42,.8);color:#fff;font-size:12px;line-height:1;cursor:pointer';
+      rm.onclick = (e) => {
+        e.stopPropagation();
         if (item.previewUrl) {
           try { URL.revokeObjectURL(item.previewUrl); } catch (_) {}
         }
         pendingFiles.splice(idx, 1);
         renderPreviews();
-        updateCount();
       };
       box.appendChild(rm);
       wrap.appendChild(box);
     });
+
     updateCount();
   }
 
-  function clearGastoFotos() {
+  function clearPendingOnly() {
     pendingFiles.forEach(item => {
       if (item.previewUrl) {
         try { URL.revokeObjectURL(item.previewUrl); } catch (_) {}
@@ -84,6 +270,12 @@
     pendingFiles = [];
     const input = $('gasto-fotos-input');
     if (input) input.value = '';
+  }
+
+  function resetAll() {
+    clearPendingOnly();
+    existingFiles = [];
+    lastSavedEvidencias = null;
     renderPreviews();
     setStatus('');
   }
@@ -169,7 +361,6 @@
       }
     }
 
-    // Agrupar en lotes para no rebasar el límite de tamaño de Vercel
     const batches = [];
     let current = [];
     let currentSize = 0;
@@ -196,8 +387,31 @@
       const uploaded = await uploadBatch(asignacion, gastoNombre, batches[i]);
       allUploaded.push(...uploaded);
     }
-    return allUploaded;
+    return allUploaded.map((u, idx) => ({
+      id: u.id || '',
+      name: u.name || (prepared[idx] && prepared[idx].name) || 'archivo',
+      viewUrl: u.viewUrl || '',
+      mimeType: (prepared[idx] && prepared[idx].mimeType) || '',
+      uploadedAt: u.uploadedAt || new Date().toISOString()
+    }));
   }
+
+  window.GastosDrive = {
+    resetForNew: function () {
+      resetAll();
+    },
+    loadExisting: function (list) {
+      clearPendingOnly();
+      existingFiles = Array.isArray(list) ? list.map(x => ({ ...x })) : [];
+      lastSavedEvidencias = null;
+      renderPreviews();
+      setStatus(existingFiles.length ? 'Haz clic en cualquier miniatura para verla en grande.' : '');
+    },
+    getFinalEvidencias: function () {
+      if (lastSavedEvidencias !== null) return lastSavedEvidencias;
+      return existingFiles.map(x => ({ ...x }));
+    }
+  };
 
   function initGastosDrive() {
     const input = $('gasto-fotos-input');
@@ -206,7 +420,7 @@
         const picked = Array.from(ev.target.files || []);
         let skippedMsg = '';
         for (const f of picked) {
-          if (pendingFiles.length >= MAX_FILES) break;
+          if (existingFiles.length + pendingFiles.length >= MAX_FILES) break;
           const pdf = isPdfFile(f);
           if (pdf && f.size > MAX_PDF_BYTES) {
             skippedMsg = `"${f.name}" supera el máximo de 3 MB por PDF.`;
@@ -216,28 +430,19 @@
             file: f,
             name: f.name,
             isPdf: pdf,
-            previewUrl: pdf ? '' : URL.createObjectURL(f)
+            previewUrl: URL.createObjectURL(f)
           });
         }
         input.value = '';
         renderPreviews();
-        setStatus(skippedMsg, Boolean(skippedMsg));
+        setStatus(skippedMsg || 'Haz clic en una miniatura para vista previa.', Boolean(skippedMsg));
       });
-    }
-
-    if (typeof window.openNewGastoModal === 'function' && !window.openNewGastoModal.__gDriveWrapped) {
-      const origOpen = window.openNewGastoModal;
-      window.openNewGastoModal = function () {
-        clearGastoFotos();
-        return origOpen.apply(this, arguments);
-      };
-      window.openNewGastoModal.__gDriveWrapped = true;
     }
 
     if (typeof window.closeGastoModal === 'function' && !window.closeGastoModal.__gDriveWrapped) {
       const origClose = window.closeGastoModal;
       window.closeGastoModal = function () {
-        clearGastoFotos();
+        resetAll();
         return origClose.apply(this, arguments);
       };
       window.closeGastoModal.__gDriveWrapped = true;
@@ -246,17 +451,13 @@
     if (typeof window.saveNewGasto === 'function' && !window.saveNewGasto.__gDriveWrapped) {
       const origSave = window.saveNewGasto;
       window.saveNewGasto = async function () {
-        const saveBtn = document.querySelector('#gastoModal .modal-foot .btn-primary');
+        const saveBtn = $('gasto-save-btn') || document.querySelector('#gastoModal .modal-foot .btn-primary');
+        let uploaded = [];
         if (pendingFiles.length) {
           if (saveBtn) saveBtn.disabled = true;
           try {
-            const uploaded = await uploadPendingGastoFotos();
-            const folioInput = $('gasto-folio');
-            if (uploaded.length && folioInput && !folioInput.value.trim()) {
-              folioInput.value = uploaded[0].viewUrl || uploaded[0].name || '';
-            }
+            uploaded = await uploadPendingGastoFotos();
             setStatus(`Listo: ${uploaded.length} archivo(s) guardados en Drive.`, false);
-            clearGastoFotos();
           } catch (err) {
             setStatus(err.message || 'Error subiendo archivos a Drive.', true);
             if (saveBtn) saveBtn.disabled = false;
@@ -265,6 +466,7 @@
             if (saveBtn) saveBtn.disabled = false;
           }
         }
+        lastSavedEvidencias = existingFiles.concat(uploaded);
         return origSave.apply(this, arguments);
       };
       window.saveNewGasto.__gDriveWrapped = true;

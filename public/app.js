@@ -380,8 +380,11 @@ function renderGastosView() {
             <td style="font-weight:700;color:var(--red)">$${parseFloat(g.monto).toLocaleString('es-MX', {maximumFractionDigits:2})}</td>
             <td>${g.folio || '---'}</td>
             <td>${g.comercio || '---'}</td>
-            <td>${g.comprobante ? escapeText(g.comprobante) : '---'}</td>
-            <td><button class="btn btn-text-danger" style="padding:2px 6px" onclick="deleteGasto(${g.id})"><i class="fa-solid fa-trash-can"></i></button></td>
+            <td>${renderGastoComprobanteCell(g)}</td>
+            <td style="white-space:nowrap">
+                <button type="button" class="btn btn-line" style="padding:2px 7px;margin-right:4px" title="Editar gasto" aria-label="Editar gasto" onclick="openEditGastoModal(${g.id})"><i class="fa-solid fa-pen"></i></button>
+                <button type="button" class="btn btn-text-danger" style="padding:2px 6px" title="Eliminar gasto" aria-label="Eliminar gasto" onclick="deleteGasto(${g.id})"><i class="fa-solid fa-trash-can"></i></button>
+            </td>
         </tr>
     `; }).join('');
 
@@ -521,7 +524,34 @@ document.addEventListener('click', e => {
     }
 });
 
+function getGastoEvidenciasList(g) {
+    if (!g) return [];
+    const list = Array.isArray(g.evidencias) ? g.evidencias.filter(x => x && (x.viewUrl || x.id)) : [];
+    if (list.length) return list;
+    const fallbackUrl = [g.folio, g.comprobante].find(v => typeof v === 'string' && /drive\.google\.com/i.test(v));
+    if (fallbackUrl) {
+        return [{ id: '', name: 'Comprobante', viewUrl: fallbackUrl.trim(), mimeType: '' }];
+    }
+    return [];
+}
+
+function renderGastoComprobanteCell(g) {
+    const evs = getGastoEvidenciasList(g);
+    if (evs.length) {
+        const label = evs.length === 1 ? 'Ver archivo' : `Ver (${evs.length})`;
+        return `<button type="button" class="btn btn-line" style="padding:2px 8px;font-size:12px" onclick="openGastoEvidenciasPreview(${g.id})"><i class="fa-solid fa-eye"></i> ${label}</button>`;
+    }
+    return g.comprobante ? escapeText(g.comprobante) : '---';
+}
+
 function openNewGastoModal() {
+    const editEl = document.getElementById('gasto-edit-id');
+    if (editEl) editEl.value = '';
+    const titleEl = document.getElementById('gasto-modal-title');
+    if (titleEl) titleEl.textContent = 'Capturar gasto';
+    const saveBtn = document.getElementById('gasto-save-btn');
+    if (saveBtn) saveBtn.textContent = 'Guardar gasto';
+
     const firstUda = udas[0] ? udas[0].uda : '';
     selectGastoUda(firstUda);
     document.getElementById('gasto-fecha').value = formatDateISO(TODAY);
@@ -529,6 +559,34 @@ function openNewGastoModal() {
     document.getElementById('gasto-concepto').value = '';
     document.getElementById('gasto-folio').value = '';
     document.getElementById('gasto-comercio').value = '';
+    if (window.GastosDrive && typeof window.GastosDrive.resetForNew === 'function') {
+        window.GastosDrive.resetForNew();
+    }
+    document.getElementById('gastoModal').classList.add('open');
+}
+
+function openEditGastoModal(id) {
+    const g = gastos.find(x => x.id === id);
+    if (!g) return;
+    const editEl = document.getElementById('gasto-edit-id');
+    if (editEl) editEl.value = String(g.id);
+    const titleEl = document.getElementById('gasto-modal-title');
+    if (titleEl) titleEl.textContent = 'Editar gasto';
+    const saveBtn = document.getElementById('gasto-save-btn');
+    if (saveBtn) saveBtn.textContent = 'Guardar cambios';
+
+    selectGastoUda(g.uda || '');
+    const catEl = document.getElementById('gasto-cat');
+    if (catEl && g.cat) catEl.value = g.cat;
+    document.getElementById('gasto-fecha').value = g.fecha || formatDateISO(TODAY);
+    document.getElementById('gasto-monto').value = g.monto != null ? g.monto : '';
+    document.getElementById('gasto-concepto').value = g.concepto || '';
+    document.getElementById('gasto-folio').value = g.folio || '';
+    document.getElementById('gasto-comercio').value = g.comercio || '';
+
+    if (window.GastosDrive && typeof window.GastosDrive.loadExisting === 'function') {
+        window.GastosDrive.loadExisting(getGastoEvidenciasList(g));
+    }
     document.getElementById('gastoModal').classList.add('open');
 }
 
@@ -552,25 +610,57 @@ function saveNewGasto() {
     const monto = parseFloat(document.getElementById('gasto-monto').value);
     if (!code || isNaN(monto) || monto <= 0) return alert('Ingresa un monto válido.');
 
-    const newGasto = {
-        id: Date.now(),
-        fecha: document.getElementById('gasto-fecha').value,
-        uda: code,
-        sucursal: u ? u.sucursal : '',
-        cr: u ? u.cr : '',
-        cat: document.getElementById('gasto-cat').value,
-        concepto: document.getElementById('gasto-concepto').value || 'Gasto operativo',
-        monto: monto,
-        comprobante: '',
-        folio: document.getElementById('gasto-folio').value,
-        comercio: document.getElementById('gasto-comercio').value,
-        formaPago: 'Transferencia / Efectivo',
-        registradoPor: getCurrentUser(),
-        gastadoPor: ''
-    };
-    const validationError = Core.validateRecord('gastos', newGasto);
-    if (validationError) return alert(validationError);
-    gastos.unshift(newGasto);
+    const editIdRaw = document.getElementById('gasto-edit-id')?.value || '';
+    const editId = editIdRaw ? Number(editIdRaw) : null;
+    const finalEvs = (window.GastosDrive && typeof window.GastosDrive.getFinalEvidencias === 'function')
+        ? window.GastosDrive.getFinalEvidencias()
+        : null;
+
+    if (editId) {
+        const idx = gastos.findIndex(x => x.id === editId);
+        if (idx === -1) return alert('No se encontró el gasto a editar.');
+        const prev = gastos[idx];
+        const evidencias = finalEvs !== null ? finalEvs : getGastoEvidenciasList(prev);
+        const updatedGasto = {
+            ...prev,
+            fecha: document.getElementById('gasto-fecha').value,
+            uda: code,
+            sucursal: u ? u.sucursal : (prev.sucursal || ''),
+            cr: u ? u.cr : (prev.cr || ''),
+            cat: document.getElementById('gasto-cat').value,
+            concepto: document.getElementById('gasto-concepto').value || 'Gasto operativo',
+            monto: monto,
+            comprobante: evidencias.length ? (evidencias.length === 1 ? (evidencias[0].name || '1 archivo') : `${evidencias.length} archivos`) : '',
+            evidencias: evidencias,
+            folio: document.getElementById('gasto-folio').value,
+            comercio: document.getElementById('gasto-comercio').value
+        };
+        const validationError = Core.validateRecord('gastos', updatedGasto);
+        if (validationError) return alert(validationError);
+        gastos[idx] = updatedGasto;
+    } else {
+        const evidencias = Array.isArray(finalEvs) ? finalEvs : [];
+        const newGasto = {
+            id: Date.now(),
+            fecha: document.getElementById('gasto-fecha').value,
+            uda: code,
+            sucursal: u ? u.sucursal : '',
+            cr: u ? u.cr : '',
+            cat: document.getElementById('gasto-cat').value,
+            concepto: document.getElementById('gasto-concepto').value || 'Gasto operativo',
+            monto: monto,
+            comprobante: evidencias.length ? (evidencias.length === 1 ? (evidencias[0].name || '1 archivo') : `${evidencias.length} archivos`) : '',
+            evidencias: evidencias,
+            folio: document.getElementById('gasto-folio').value,
+            comercio: document.getElementById('gasto-comercio').value,
+            formaPago: 'Transferencia / Efectivo',
+            registradoPor: getCurrentUser(),
+            gastadoPor: ''
+        };
+        const validationError = Core.validateRecord('gastos', newGasto);
+        if (validationError) return alert(validationError);
+        gastos.unshift(newGasto);
+    }
 
     recalcAllUdaCosts();
     saveData();
@@ -613,7 +703,11 @@ function renderDrawerGastos(code, venta) {
                 <td><span class="pill pill-blue">${escapeText(g.cat)}</span></td>
                 <td>${escapeText(g.concepto)}</td>
                 <td style="font-weight:700;color:var(--red)">$${parseFloat(g.monto).toLocaleString('es-MX', {maximumFractionDigits:2})}</td>
-                <td><button class="btn btn-text-danger" style="padding:2px" aria-label="Eliminar gasto" onclick="deleteGasto(${g.id})"><i class="fa-solid fa-trash-can"></i></button></td>
+                <td style="white-space:nowrap">
+                    ${getGastoEvidenciasList(g).length ? `<button type="button" class="btn btn-line" style="padding:2px 6px;margin-right:3px" title="Ver comprobante" aria-label="Ver comprobante" onclick="openGastoEvidenciasPreview(${g.id})"><i class="fa-solid fa-eye"></i></button>` : ''}
+                    <button type="button" class="btn btn-line" style="padding:2px 6px;margin-right:3px" title="Editar gasto" aria-label="Editar gasto" onclick="openEditGastoModal(${g.id})"><i class="fa-solid fa-pen"></i></button>
+                    <button type="button" class="btn btn-text-danger" style="padding:2px" title="Eliminar gasto" aria-label="Eliminar gasto" onclick="deleteGasto(${g.id})"><i class="fa-solid fa-trash-can"></i></button>
+                </td>
             </tr>
         `).join('');
 }
