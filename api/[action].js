@@ -1139,7 +1139,7 @@ async function handleExpedienteDrive(req, res, session) {
   const mimeType = String(body.mimeType || 'application/octet-stream').trim().slice(0, 120);
   const base64 = String(body.base64 || '').replace(/^data:[^;]+;base64,/, '').trim();
   if (!base64 || base64.length > 4800000) {
-   return res.status(400).json({ error: 'El archivo está vacío o supera el límite de ~3.5 MB por subida web.' });
+   return res.status(400).json({ error: 'El archivo está vacío o supera el límite de envío estándar.' });
   }
   payload.slot = slot;
   payload.kind = kind;
@@ -1147,6 +1147,20 @@ async function handleExpedienteDrive(req, res, session) {
   payload.mimeType = mimeType;
   payload.base64 = base64;
   payload.autor = account.username || 'operacion';
+ } else if (subAction === 'init-upload') {
+  payload.slot = String(body.slot || 'extras').trim().slice(0, 40);
+  payload.kind = String(body.kind || 'file').trim().slice(0, 20);
+  payload.name = String(body.name || 'archivo').trim().slice(0, 140);
+  payload.mimeType = String(body.mimeType || 'application/octet-stream').trim().slice(0, 120);
+  payload.size = Math.max(0, Number(body.size) || 0);
+  payload.origin = String(req.headers.origin || '').trim().slice(0, 200);
+  payload.autor = account.username || 'operacion';
+ } else if (subAction === 'finalize') {
+  const fileId = String(body.fileId || '').trim();
+  if (!fileId || !/^[a-zA-Z0-9_-]{10,120}$/.test(fileId)) {
+   return res.status(400).json({ error: 'Identificador de archivo inválido.' });
+  }
+  payload.fileId = fileId;
  } else if (subAction === 'delete') {
   const fileId = String(body.fileId || '').trim();
   if (!fileId || !/^[a-zA-Z0-9_-]{10,120}$/.test(fileId)) {

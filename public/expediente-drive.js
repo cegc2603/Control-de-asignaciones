@@ -8,7 +8,8 @@
 (function () {
   'use strict';
 
-  var MAX_UPLOAD_BYTES = 3.4 * 1024 * 1024;
+  var SMALL_UPLOAD_BYTES = 3.2 * 1024 * 1024; // <= 3.2 MB vía Vercel
+  var MAX_DIRECT_BYTES = 150 * 1024 * 1024;   // Hasta 150 MB directo a Google Drive
 
   var SLOTS = [
     {
@@ -35,9 +36,11 @@
     {
       id: 'certificacion',
       title: 'Certificación / Levantamiento',
-      hint: 'Carpeta CERTIFICACIONES · PDF o Excel',
-      reqs: [{ key: 'any', label: 'Subir archivo', accept: '.pdf,.xlsx,.xls,.xlsm,.ppt,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }],
-      multiple: true,
+      hint: 'Carpeta CERTIFICACIONES · PPTX + PDF',
+      reqs: [
+        { key: 'pptx', label: 'PPTX', accept: '.pptx,.ppt,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.ms-powerpoint' },
+        { key: 'pdf', label: 'PDF', accept: '.pdf,application/pdf' }
+      ],
       required: true,
       legacyChecks: [{ id: 'chk-cert', prop: 'cert' }]
     },
@@ -140,6 +143,7 @@
     }
     if (m === 'application/pdf' || /\.pdf$/.test(n)) return 'pdf';
     if (m.indexOf('spreadsheet') !== -1 || m.indexOf('excel') !== -1 || /\.(xlsx|xls|xlsm|csv)$/.test(n)) return 'excel';
+    if (m.indexOf('presentation') !== -1 || m.indexOf('powerpoint') !== -1 || /\.(pptx|ppt)$/.test(n)) return 'pptx';
     if (m.indexOf('image/') === 0 || /\.(jpe?g|png|webp|gif)$/.test(n)) return 'image';
     return 'file';
   }
@@ -354,7 +358,7 @@
       var filesHtml = '';
       if (info.files.length) {
         filesHtml = '<div class="exp-file-list">' + info.files.map(function (f) {
-          var kindTag = f.kind === 'listado' ? 'LIST' : (f.kind === 'pdf' ? 'PDF' : (f.kind === 'excel' ? 'XLS' : (f.kind === 'image' ? 'IMG' : 'DOC')));
+          var kindTag = f.kind === 'listado' ? 'LIST' : (f.kind === 'pdf' ? 'PDF' : (f.kind === 'excel' ? 'XLS' : (f.kind === 'pptx' ? 'PPT' : (f.kind === 'image' ? 'IMG' : 'DOC'))));
           var kindCls = f.kind === 'pdf' ? 'is-pdf' : (f.kind === 'excel' ? 'is-xls' : 'is-other');
           return '<div class="exp-file-row">' +
             '<button type="button" class="exp-file-open" data-exp-preview="' + esc(f.id) + '" title="Clic para vista previa: ' + esc(f.name) + '">' +
@@ -396,9 +400,6 @@
 
   function readFileAsBase64(file) {
     return new Promise(function (resolve, reject) {
-      if (file.size > MAX_UPLOAD_BYTES) {
-        return reject(new Error('"' + file.name + '" pesa más de 3.4 MB. Guárdalo directo en tu carpeta local ASIGNACIONES y dale Actualizar.'));
-      }
       var reader = new FileReader();
       reader.onerror = function () { reject(new Error('No se pudo leer el archivo ' + file.name)); };
       reader.onload = function () {
@@ -409,10 +410,82 @@
     });
   }
 
+  function putBinaryWithProgress(uploadUrl, file, mimeType, onProgress) {
+    return new Promise(function (resolve, reject) {
+      var xhr = new XMLHttpRequest();
+      xhr.open('PUT', uploadUrl, true);
+      xhr.setRequestHeader('Content-Type', mimeType || 'application/octet-stream');
+      xhr.upload.onprogress = function (e) {
+        if (e.lengthComputable && typeof onProgress === 'function') {
+          onProgress(Math.min(99, Math.round((e.loaded / e.total) * 100)));
+        }
+      };
+      xhr.onload = function () {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try {
+            resolve(JSON.parse(xhr.responseText || '{}'));
+          } catch (_) {
+            resolve({});
+          }
+        } else {
+          reject(new Error('Google Drive rechazó la subida directa (HTTP ' + xhr.status + ').'));
+        }
+      };
+      xhr.onerror = function () {
+        reject(new Error('Error de red al subir directo a Google Drive. Verifica tu conexión o reintenta.'));
+      };
+      xhr.send(file);
+    });
+  }
+
+  async function uploadDirectToDrive(udaCode, udaObj, slotId, kind, file, mimeType, onProgress) {
+    if (file.size > MAX_DIRECT_BYTES) {
+      throw new Error('"' + file.name + '" supera el límite de 150 MB.');
+    }
+    var initRes = await api('expediente-drive', {
+      subAction: 'init-upload',
+      uda: udaCode,
+      sucursal: udaObj ? (udaObj.sucursal || '') : '',
+      cr: udaObj ? (udaObj.cr || '') : '',
+      slot: slotId,
+      kind: kind,
+      name: file.name,
+      mimeType: mimeType,
+      size: file.size
+    });
+    if (!initRes || !initRes.uploadUrl) {
+      throw new Error((initRes && initRes.error) || 'No se pudo iniciar la subida directa a Drive (verifica que actualizaste Código.gs).');
+    }
+
+    var created = await putBinaryWithProgress(initRes.uploadUrl, file, mimeType, onProgress);
+    var fileId = created && created.id ? String(created.id) : '';
+    if (!fileId) {
+      throw new Error('Drive recibió el archivo pero no devolvió su ID. Dale Actualizar para verlo.');
+    }
+
+    // Aplicar permisos de vista en segundo plano
+    api('expediente-drive', { subAction: 'finalize', uda: udaCode, fileId: fileId }).catch(function () {});
+
+    return {
+      ok: true,
+      folderUrl: initRes.folderUrl || '',
+      folderName: initRes.folderName || '',
+      file: {
+        id: fileId,
+        name: created.name || file.name,
+        mimeType: created.mimeType || mimeType,
+        subfolder: initRes.subfolder || '',
+        viewUrl: 'https://drive.google.com/file/d/' + encodeURIComponent(fileId) + '/view',
+        downloadUrl: 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(fileId)
+      }
+    };
+  }
+
   async function uploadSingleFileToSlot(slotId, file, explicitKind) {
     if (!state.udaCode) return;
     var slotObj = SLOTS.find(function (s) { return s.id === slotId; });
     var kind = (explicitKind && explicitKind !== 'any') ? explicitKind : detectFileKind(file.name, file.type, '', slotId);
+    var mimeType = file.type || (kind === 'pdf' ? 'application/pdf' : (kind === 'excel' ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'application/octet-stream'));
 
     // Buscar si ya existe un archivo previo en la misma ranura+tipo para reemplazarlo (excepto en extras/múltiples)
     var toReplace = [];
@@ -422,21 +495,29 @@
 
     state.uploadingSlot = slotId;
     renderExpedienteUI(false);
-    setStatus((toReplace.length ? 'Actualizando "' : 'Subiendo "') + file.name + '" en Drive…', false);
+    var mbStr = (file.size / (1024 * 1024)).toFixed(1);
+    setStatus((toReplace.length ? 'Actualizando "' : 'Subiendo "') + file.name + '" (' + mbStr + ' MB)…', false);
 
     try {
-      var b64 = await readFileAsBase64(file);
-      var res = await api('expediente-drive', {
-        subAction: 'upload',
-        uda: state.udaCode,
-        sucursal: state.udaObj ? (state.udaObj.sucursal || '') : '',
-        cr: state.udaObj ? (state.udaObj.cr || '') : '',
-        slot: slotId,
-        kind: kind,
-        name: file.name,
-        mimeType: file.type || (kind === 'pdf' ? 'application/pdf' : (kind === 'excel' ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'application/octet-stream')),
-        base64: b64
-      });
+      var res;
+      if (file.size > SMALL_UPLOAD_BYTES) {
+        res = await uploadDirectToDrive(state.udaCode, state.udaObj, slotId, kind, file, mimeType, function (pct) {
+          setStatus('Subiendo "' + file.name + '" directo a Drive… ' + pct + '%', false);
+        });
+      } else {
+        var b64 = await readFileAsBase64(file);
+        res = await api('expediente-drive', {
+          subAction: 'upload',
+          uda: state.udaCode,
+          sucursal: state.udaObj ? (state.udaObj.sucursal || '') : '',
+          cr: state.udaObj ? (state.udaObj.cr || '') : '',
+          slot: slotId,
+          kind: kind,
+          name: file.name,
+          mimeType: mimeType,
+          base64: b64
+        });
+      }
 
       if (res.folderUrl) state.folderUrl = res.folderUrl;
       if (res.folderName) state.folderName = res.folderName;
@@ -599,22 +680,29 @@
     },
     uploadGeneratedBlob: async function (udaCode, slotId, blob, filename) {
       if (!udaCode || !blob || !filename) return false;
-      if (blob.size > MAX_UPLOAD_BYTES) return false;
+      if (blob.size > MAX_DIRECT_BYTES) return false;
       try {
-        var file = new File([blob], filename, { type: blob.type || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-        var b64 = await readFileAsBase64(file);
-        var u = (Array.isArray(udas) ? udas.find(function (x) { return x.uda === udaCode; }) : null) || {};
-        var res = await api('expediente-drive', {
-          subAction: 'upload',
-          uda: udaCode,
-          sucursal: u.sucursal || '',
-          cr: u.cr || '',
-          slot: slotId || 'generador',
-          kind: detectFileKind(filename, file.type, '', slotId),
-          name: filename,
-          mimeType: file.type,
-          base64: b64
-        });
+        var mime = blob.type || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+        var file = new File([blob], filename, { type: mime });
+        var u = (typeof udas !== 'undefined' && Array.isArray(udas) ? udas.find(function (x) { return x.uda === udaCode; }) : null) || {};
+        var kind = detectFileKind(filename, mime, '', slotId);
+        var res;
+        if (file.size > SMALL_UPLOAD_BYTES) {
+          res = await uploadDirectToDrive(udaCode, u, slotId || 'generador', kind, file, mime);
+        } else {
+          var b64 = await readFileAsBase64(file);
+          res = await api('expediente-drive', {
+            subAction: 'upload',
+            uda: udaCode,
+            sucursal: u.sucursal || '',
+            cr: u.cr || '',
+            slot: slotId || 'generador',
+            kind: kind,
+            name: filename,
+            mimeType: mime,
+            base64: b64
+          });
+        }
         if (res.ok && res.file && state.udaCode === udaCode) {
           var fObj = res.file;
           fObj.slot = slotId || 'generador';
