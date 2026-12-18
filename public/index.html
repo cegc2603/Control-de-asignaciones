@@ -34,7 +34,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/app.css?v=20261216f">
-<link rel="stylesheet" href="/enterprise.css?v=20261218a">
+<link rel="stylesheet" href="/enterprise.css?v=20261218c">
 <meta name="robots" content="noindex,nofollow">
 </head>
 <body>
@@ -1732,6 +1732,40 @@
           </div>
         </div>
 
+        <div class="d-card prov-ctrl-card" id="du-prov-ctrl">
+          <div class="prov-ctrl-head">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <h3 style="margin:0;font-size:13px;font-weight:800;color:var(--navy)">Control de proveedor</h3>
+              <span class="prov-ctrl-tag">Solo categoría Proveedor</span>
+            </div>
+            <span id="du-prov-saved" class="prov-ctrl-saved"></span>
+          </div>
+          <div class="prov-ctrl-grid">
+            <div class="prov-ctrl-box">
+              <label for="du-prov-pactado">Monto pactado (Ref.)</label>
+              <div class="prov-ctrl-input-wrap">
+                <span>$</span>
+                <input type="number" id="du-prov-pactado" step="0.01" min="0" placeholder="0.00" oninput="previewDrawerProvPactado()" onchange="saveDrawerProvPactado()">
+              </div>
+            </div>
+            <div class="prov-ctrl-box">
+              <span>Pagado (anticipos)</span>
+              <b id="du-prov-pagado" style="color:#0f172a">$0.00</b>
+              <small id="du-prov-pct">0% del pactado</small>
+            </div>
+            <div class="prov-ctrl-box">
+              <span>Saldo por pagar</span>
+              <b id="du-prov-saldo" style="color:#b45309">---</b>
+              <small id="du-prov-saldo-sub">Referencia</small>
+            </div>
+            <div class="prov-ctrl-box prov-ctrl-box-extra">
+              <span>Otros gastos de obra</span>
+              <b id="du-otros-gastos" style="color:#334155">$0.00</b>
+              <small>Viáticos, vuelos, extras</small>
+            </div>
+          </div>
+        </div>
+
         <div class="d-card">
           <div class="d-list-head">
             <h3>Movimientos registrados</h3>
@@ -2332,7 +2366,7 @@
 </div>
 <script src="/vendor/purify.min.js" defer></script>
 <script src="/sanitize.js?v=20261218a" defer></script>
-<script src="/app.js?v=20261218d" defer></script>
+<script src="/app.js?v=20261218f" defer></script>
 <script src="/cloud.js?v=20261216f" defer></script>
 <script src="/permissions-ui.js?v=20261217k" defer></script>
 <script src="/documents.js" defer></script>

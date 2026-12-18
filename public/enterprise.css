@@ -4580,50 +4580,48 @@ body[data-reactivate="false"] [data-reactivar-uda] {
 
 
 /* ============================================================================
-   v48 — PANEL LATERAL (DRAWER) MÁS ANCHO Y TABLA DE GASTOS SIN SCROLL LATERAL
+   v49 — SOLO PESTAÑA GASTOS: TABLA COMPACTA SIN SCROLL LATERAL (DETALLE INTACTO)
    ============================================================================ */
 @media (min-width: 900px) {
-  #drawer.drawer {
-    width: min(860px, calc(100vw - 48px));
+  #drawer.drawer.drawer-gastos {
+    width: min(740px, calc(100vw - 48px));
   }
-  #drawer.drawer.has-timeline:not(.has-photo-viewer) {
-    width: min(1160px, calc(100vw - 48px));
-    grid-template-columns: 270px minmax(0, 1fr);
-  }
-  #drawer.drawer.drawer-wide.has-timeline:not(.has-photo-viewer) {
-    width: min(1320px, calc(100vw - 40px));
-    grid-template-columns: 270px minmax(0, 1fr);
-  }
-  #drawer .drawer-expenses-scroll {
-    overflow-x: auto;
+  #drawer.drawer.drawer-gastos.has-timeline:not(.has-photo-viewer) {
+    width: min(1020px, calc(100vw - 48px));
+    grid-template-columns: 280px minmax(0, 1fr);
   }
   #drawer .drawer-expenses-table {
     min-inline-size: 0 !important;
     width: 100% !important;
-    table-layout: auto !important;
+    table-layout: fixed !important;
+  }
+  #drawer .drawer-expenses-table th,
+  #drawer .drawer-expenses-table td {
+    padding: 9px 8px;
   }
   #drawer .drawer-expenses-table th:nth-child(1),
   #drawer .drawer-expenses-table td:nth-child(1) {
-    width: 74px;
+    width: 66px;
     white-space: nowrap;
   }
   #drawer .drawer-expenses-table th:nth-child(2),
   #drawer .drawer-expenses-table td:nth-child(2) {
-    width: 120px;
+    width: 104px;
     white-space: nowrap;
   }
   #drawer .drawer-expenses-table th:nth-child(3),
   #drawer .drawer-expenses-table td:nth-child(3) {
     width: auto;
-    min-width: 180px;
+    min-width: 0;
     max-width: none;
     white-space: normal;
+    overflow-wrap: break-word;
   }
   #drawer .drawer-expenses-table th:nth-child(4),
   #drawer .drawer-expenses-table td:nth-child(4) {
     position: static !important;
     right: auto !important;
-    width: 115px;
+    width: 102px;
     text-align: right;
     white-space: nowrap;
   }
@@ -4631,9 +4629,106 @@ body[data-reactivate="false"] [data-reactivar-uda] {
   #drawer .drawer-expenses-table td:last-child {
     position: static !important;
     right: auto !important;
-    width: 155px;
+    width: 138px;
     text-align: right;
     white-space: nowrap;
-    padding-inline: 8px;
+    padding-inline: 6px;
+  }
+}
+
+
+/* ============================================================================
+   v50 — TARJETA CONTROL DE PROVEEDOR (PACTADO / PAGADO / SALDO / EXTRAS)
+   ============================================================================ */
+#drawer .prov-ctrl-card {
+  padding: 12px 14px;
+  border: 1px solid #dbe4f0;
+  background: #ffffff;
+}
+#drawer .prov-ctrl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+#drawer .prov-ctrl-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #1d4ed8;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  padding: 2px 7px;
+  border-radius: 99px;
+}
+#drawer .prov-ctrl-saved {
+  font-size: 11px;
+  font-weight: 600;
+  color: #059669;
+}
+#drawer .prov-ctrl-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+#drawer .prov-ctrl-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+#drawer .prov-ctrl-box-extra {
+  background: #f1f5f9;
+  border-style: dashed;
+}
+#drawer .prov-ctrl-box > span,
+#drawer .prov-ctrl-box > label {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #64748b;
+  margin: 0;
+}
+#drawer .prov-ctrl-box > b {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+#drawer .prov-ctrl-box > small {
+  font-size: 10px;
+  color: #64748b;
+}
+#drawer .prov-ctrl-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 3px 7px;
+  margin-top: 2px;
+}
+#drawer .prov-ctrl-input-wrap span {
+  font-size: 13px;
+  font-weight: 700;
+  color: #475569;
+}
+#drawer .prov-ctrl-input-wrap input {
+  width: 100%;
+  border: none !important;
+  outline: none !important;
+  background: transparent !important;
+  padding: 2px 0 !important;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f172a;
+  box-shadow: none !important;
+}
+@media (max-width: 720px) {
+  #drawer .prov-ctrl-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

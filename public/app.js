@@ -671,6 +671,103 @@ function saveNewGasto() {
     if (selectedUdaIndex !== null) renderDrawerGastos(udas[selectedUdaIndex].uda, udas[selectedUdaIndex].venta || 0);
 }
 
+
+function updateDrawerProvBalanceUI(pactado, pagadoProv, otrosGastos) {
+    const fmt = (n) => '$' + (Number(n) || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const pagEl = document.getElementById('du-prov-pagado');
+    const pctEl = document.getElementById('du-prov-pct');
+    const salEl = document.getElementById('du-prov-saldo');
+    const salSub = document.getElementById('du-prov-saldo-sub');
+    const otrEl = document.getElementById('du-otros-gastos');
+
+    if (pagEl) pagEl.textContent = fmt(pagadoProv);
+    if (otrEl) otrEl.textContent = fmt(otrosGastos);
+
+    if (pactado > 0) {
+        const diff = Math.round((pactado - pagadoProv) * 100) / 100;
+        const pct = Math.round((pagadoProv / pactado) * 100);
+        if (pctEl) pctEl.textContent = `${pct}% del pactado`;
+        if (salEl) {
+            if (diff > 0) {
+                salEl.textContent = fmt(diff);
+                salEl.style.color = '#b45309';
+                if (salSub) salSub.textContent = 'Pendiente de liquidar';
+            } else if (diff === 0) {
+                salEl.textContent = '$0.00';
+                salEl.style.color = 'var(--green)';
+                if (salSub) salSub.textContent = 'Liquidado 100%';
+            } else {
+                salEl.textContent = '+' + fmt(Math.abs(diff));
+                salEl.style.color = 'var(--red)';
+                if (salSub) salSub.textContent = 'Excede lo pactado';
+            }
+        }
+    } else {
+        if (pctEl) pctEl.textContent = 'Sin pactado capturado';
+        if (salEl) {
+            salEl.textContent = '---';
+            salEl.style.color = '#64748b';
+        }
+        if (salSub) salSub.textContent = 'Captura el monto pactado';
+    }
+}
+
+function renderDrawerProvControl(code, uG) {
+    const u = udas.find(x => x.uda === code);
+    const list = Array.isArray(uG) ? uG : gastos.filter(g => g.uda === code);
+    const pagadoProv = list
+        .filter(g => String(g.cat || '').trim().toLowerCase() === 'proveedor')
+        .reduce((a, b) => a + (parseFloat(b.monto) || 0), 0);
+    const otrosGastos = list
+        .filter(g => String(g.cat || '').trim().toLowerCase() !== 'proveedor')
+        .reduce((a, b) => a + (parseFloat(b.monto) || 0), 0);
+    const pactado = u && Number(u.provPactado) > 0 ? Number(u.provPactado) : 0;
+
+    const inp = document.getElementById('du-prov-pactado');
+    if (inp && document.activeElement !== inp) {
+        inp.value = pactado > 0 ? pactado : '';
+    }
+    const savedEl = document.getElementById('du-prov-saved');
+    if (savedEl) savedEl.textContent = '';
+
+    updateDrawerProvBalanceUI(pactado, pagadoProv, otrosGastos);
+}
+
+function previewDrawerProvPactado() {
+    if (selectedUdaIndex === null || !udas[selectedUdaIndex]) return;
+    const u = udas[selectedUdaIndex];
+    const inp = document.getElementById('du-prov-pactado');
+    const pactado = Math.max(0, parseFloat(inp?.value) || 0);
+    const list = gastos.filter(g => g.uda === u.uda);
+    const pagadoProv = list
+        .filter(g => String(g.cat || '').trim().toLowerCase() === 'proveedor')
+        .reduce((a, b) => a + (parseFloat(b.monto) || 0), 0);
+    const otrosGastos = list
+        .filter(g => String(g.cat || '').trim().toLowerCase() !== 'proveedor')
+        .reduce((a, b) => a + (parseFloat(b.monto) || 0), 0);
+    updateDrawerProvBalanceUI(pactado, pagadoProv, otrosGastos);
+}
+
+function saveDrawerProvPactado() {
+    if (selectedUdaIndex === null || !udas[selectedUdaIndex]) return;
+    const u = udas[selectedUdaIndex];
+    const inp = document.getElementById('du-prov-pactado');
+    const raw = parseFloat(inp?.value);
+    const val = (!isNaN(raw) && raw > 0) ? Math.round(raw * 100) / 100 : 0;
+    if (val > 0) {
+        u.provPactado = val;
+    } else {
+        delete u.provPactado;
+    }
+    saveData();
+    previewDrawerProvPactado();
+    const savedEl = document.getElementById('du-prov-saved');
+    if (savedEl) {
+        savedEl.textContent = 'Guardado';
+        setTimeout(() => { if (savedEl.textContent === 'Guardado') savedEl.textContent = ''; }, 1800);
+    }
+}
+
 function renderDrawerGastos(code, venta) {
     const uG = gastos.filter(g => g.uda === code);
     document.getElementById('drawer-gastos-cnt').textContent = uG.length;
@@ -695,6 +792,8 @@ function renderDrawerGastos(code, venta) {
             marginEl.textContent = 'Sin venta capturada';
         }
     }
+
+    renderDrawerProvControl(code, uG);
 
     document.getElementById('tbody-drawer-gastos').innerHTML = uG.length === 0 ? '<tr><td colspan="5" style="text-align:center;color:var(--ink-3);padding:14px">No hay gastos en esta UDA</td></tr>' :
         uG.map(g => `
@@ -2651,7 +2750,10 @@ function switchDrawerTab(tabId) {
     }
     if (tabId !== 'tab-fotos-ia' && typeof closeFiaPhotoViewer === 'function') closeFiaPhotoViewer();
     const drawer = document.getElementById('drawer');
-    if (drawer) drawer.classList.toggle('drawer-wide', tabId === 'tab-fotos-ia');
+    if (drawer) {
+        drawer.classList.toggle('drawer-wide', tabId === 'tab-fotos-ia');
+        drawer.classList.toggle('drawer-gastos', tabId === 'tab-gastos-uda');
+    }
 }
 
 function applyPresetType() {
