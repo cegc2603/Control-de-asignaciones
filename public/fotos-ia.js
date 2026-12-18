@@ -1032,7 +1032,7 @@
     });
   }
 
-  async function processPhotoFiles(rawFiles, appendMode) {
+  async function processPhotoFiles(rawFiles, appendMode, opts) {
     var files = Array.from(rawFiles || []).filter(function (f) {
       return /\.(jpe?g|png|webp)$/i.test(f.name) || /^image\/(jpeg|png|webp)$/i.test(f.type || '');
     });
@@ -1120,7 +1120,104 @@
     setStatus(unicas + ' únicas' + (rep ? (' · ' + rep + ' idénticas omitidas') : '') + (enCache ? (' · ' + enCache + ' en memoria') : ''));
     renderFotosIaSummary();
     renderFotosIaGrid();
+
+    // Respaldar en segundo plano las fotos únicas nuevas hacia la carpeta de Drive de esta UDA
+    var skipDriveSync = !!(opts && opts.skipDriveSync);
+    if (!skipDriveSync && state.udaCode && window.EvidenciasDrive && typeof window.EvidenciasDrive.uploadUniqueFromFotosIa === 'function') {
+      var newlyAddedUnique = state.photos.slice(baseIdx).filter(function (p) { return !p.omitLocal && p.file; });
+      if (newlyAddedUnique.length) {
+        window.EvidenciasDrive.uploadUniqueFromFotosIa(state.udaCode, newlyAddedUnique, function (msg) {
+          var badge = el('fia-drive-sync-status');
+          if (badge) badge.textContent = msg;
+        });
+      }
+    }
   }
+
+  function base64ToFile(b64, name, mimeType) {
+    var bin = atob(b64);
+    var len = bin.length;
+    var bytes = new Uint8Array(len);
+    for (var i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+    return new File([bytes], name || 'foto.jpg', { type: mimeType || 'image/jpeg' });
+  }
+
+  window.loadFiaPhotosFromDrive = async function () {
+    if (!state.udaCode) return setStatus('Abre primero una asignación para cargar su carpeta de Drive.', true);
+    if (state.running) return;
+    var btn = el('btn-fia-load-drive');
+    if (btn) btn.disabled = true;
+    setStatus('Consultando carpeta de fotos en Google Drive…');
+    setProgress(5, 'Leyendo carpeta de Drive…');
+    try {
+      var res = await api('provider-photos-list', { uda: state.udaCode });
+      if (res.notConfigured) {
+        setProgress(null);
+        setStatus(res.error || 'Google Drive no está configurado.', true);
+        return;
+      }
+      var list = Array.isArray(res.files) ? res.files : [];
+      if (!list.length) {
+        setProgress(null);
+        setStatus('La carpeta de esta asignación en Drive todavía no tiene fotos.');
+        return;
+      }
+
+      // Evitar re-descargar fotos que ya están cargadas en Fotos IA
+      var existingDhashes = state.photos.map(function (p) { return p.dhash; }).filter(Boolean);
+      var toFetch = list.filter(function (f) {
+        var dh = (f.dhash && f.dhash.length === 128) ? f.dhash : ((String(f.description || '').match(/dhash:([01]{128})/) || [])[1] || '');
+        if (!dh) return true;
+        return !existingDhashes.some(function (eh) { return hammingDistance(dh, eh) <= UMBRAL_DUPLICADO_LOCAL; });
+      });
+
+      if (!toFetch.length) {
+        setProgress(null);
+        setStatus('Todas las fotos de la carpeta Drive (' + list.length + ') ya están cargadas aquí.');
+        return;
+      }
+
+      var downloaded = [];
+      var done = 0;
+      var cursor = 0;
+      var CONCURRENCY = 3;
+
+      async function dlWorker() {
+        while (true) {
+          var idx = cursor++;
+          if (idx >= toFetch.length) break;
+          var item = toFetch[idx];
+          try {
+            var dl = await api('provider-photo-download', { uda: state.udaCode, fileId: item.id });
+            if (dl.ok && dl.data) {
+              downloaded.push(base64ToFile(dl.data, dl.name || item.name || ('drive_' + (idx + 1) + '.jpg'), dl.mimeType || 'image/jpeg'));
+            }
+          } catch (_) {}
+          done++;
+          setProgress(10 + Math.round((done / toFetch.length) * 80), 'Descargando ' + done + ' de ' + toFetch.length + ' foto(s) de Drive…');
+        }
+      }
+
+      var workers = [];
+      for (var w = 0; w < Math.min(CONCURRENCY, toFetch.length); w++) workers.push(dlWorker());
+      await Promise.all(workers);
+
+      if (!downloaded.length) {
+        setProgress(null);
+        setStatus('No se pudieron descargar las fotos de Drive. Intenta de nuevo.', true);
+        return;
+      }
+
+      await processPhotoFiles(downloaded, state.photos.length > 0, { skipDriveSync: true });
+      var badge = el('fia-drive-sync-status');
+      if (badge) badge.textContent = downloaded.length + ' foto(s) cargadas desde carpeta Drive.';
+    } catch (err) {
+      setProgress(null);
+      setStatus(err.message || 'Error al cargar fotos desde Google Drive.', true);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  };
 
   window.onFiaPhotosSelected = async function (event) {
     var files = Array.from(event.target.files || []);

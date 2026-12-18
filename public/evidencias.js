@@ -1,14 +1,18 @@
 /* ============================================================================
    EVIDENCIAS EN SITIO (CÁMARA / GALERÍA → CARPETA POR UDA EN GOOGLE DRIVE)
-   + BOTONES DIRECTOS A GOOGLE MAPS + CONFIGURACIÓN DE PUENTE APPS SCRIPT
+   + DETECCIÓN DE DUPLICADAS (dHash 128-bit) + VÍNCULO DIRECTO CON FOTOS IA
    ============================================================================ */
 (function () {
   'use strict';
 
+  var UMBRAL_DUPLICADO_LOCAL = 16;
+
   var evState = {
     udaCode: '',
     udaObj: null,
-    files: [],
+    files: [],       // Fotos únicas guardadas en Drive
+    duplicates: [],  // Fotos detectadas como repetidas (NO se suben a Drive)
+    filterView: 'ALL', // 'ALL' | 'DRIVE' | 'DUPS'
     folderUrl: '',
     folderName: '',
     uploading: false,
@@ -23,7 +27,7 @@
   }
 
   /* ---------- 1. Google Maps Direct Links ---------- */
-  window.buildGoogleMapsUrl = function (direccion, sucursal, region) {
+  window.buildGoogleMapsUrl = function (direccion) {
     var addr = String(direccion || '').trim();
     if (!addr) return '';
     return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(addr);
@@ -33,7 +37,7 @@
     var input = el('edit-direccion');
     var btn = el('btn-drawer-maps');
     var u = uOverride || (typeof selectedUdaIndex === 'number' && selectedUdaIndex !== null && Array.isArray(udas) ? udas[selectedUdaIndex] : null);
-    var dir = input ? String(input.value || '').trim() : String(u?.direccion || '').trim();
+    var dir = input ? String(input.value || '').trim() : String(u && u.direccion || '').trim();
     var url = window.buildGoogleMapsUrl(dir);
     if (btn) {
       if (url) {
@@ -49,7 +53,6 @@
       }
     }
 
-    // Actualizar tarjeta resumen de Modo Proveedor si está activa
     var provCard = el('provider-uda-card');
     if (provCard && u) {
       var isProv = !!(typeof currentAccount !== 'undefined' && currentAccount && currentAccount.isProvider);
@@ -74,7 +77,7 @@
           '</div>' +
           '<div class="prov-cta-row">' +
             mapsAction +
-            '<button type="button" class="btn btn-aqua prov-foto-cta" onclick="switchDrawerTab(\'tab-evidencias\')"><i class="fa-solid fa-images"></i> Subir fotos</button>' +
+            '<button type="button" class="btn btn-aqua prov-foto-cta" data-ev-action="go-evidencias"><i class="fa-solid fa-images"></i> Subir fotos</button>' +
           '</div>';
       }
     }
@@ -85,7 +88,7 @@
     if (typeof switchDrawerTab === 'function') switchDrawerTab('tab-evidencias');
   };
 
-  /* ---------- 2. Compresión rápida en el teléfono (max 1600px JPEG 80%) ---------- */
+  /* ---------- 2. Huella visual (dHash 128-bit idéntico a Fotos IA) + Compresión ---------- */
   function loadImageElement(file) {
     return new Promise(function (resolve, reject) {
       var url = URL.createObjectURL(file);
@@ -102,10 +105,60 @@
     });
   }
 
-  async function compressPhotoForDrive(file) {
+  function computeDhashFromImage(img) {
+    var w = 9, h = 9;
+    var canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    var ctx = canvas.getContext('2d', { willReadFrequently: true });
+    var sw = img.naturalWidth || img.width;
+    var sh = Math.max(1, Math.round((img.naturalHeight || img.height) * 0.92));
+    ctx.drawImage(img, 0, 0, sw, sh, 0, 0, w, h);
+    var data = ctx.getImageData(0, 0, w, h).data;
+    var gray = new Float32Array(w * h);
+    for (var i = 0; i < w * h; i++) {
+      var p = i * 4;
+      gray[i] = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
+    }
+    var bits = '';
+    for (var r = 0; r < 8; r++) {
+      var rowOff = r * w;
+      for (var c = 0; c < 8; c++) bits += gray[rowOff + c] > gray[rowOff + c + 1] ? '1' : '0';
+    }
+    for (var r2 = 0; r2 < 8; r2++) {
+      for (var c2 = 0; c2 < 8; c2++) bits += gray[r2 * w + c2] > gray[(r2 + 1) * w + c2] ? '1' : '0';
+    }
+    return bits;
+  }
+
+  function hammingDistance(b1, b2) {
+    if (!b1 || !b2 || b1.length !== b2.length) return 128;
+    var d = 0;
+    for (var i = 0; i < b1.length; i++) if (b1[i] !== b2[i]) d++;
+    return d;
+  }
+
+  function extractDhashFromFileObj(f) {
+    if (!f) return '';
+    if (f.dhash && f.dhash.length === 128) return f.dhash;
+    var desc = String(f.description || '');
+    var m = desc.match(/dhash:([01]{128})/);
+    return m ? m[1] : '';
+  }
+
+  function findDuplicateMatch(dhash, seenList) {
+    if (!dhash || !Array.isArray(seenList)) return null;
+    for (var i = 0; i < seenList.length; i++) {
+      var ref = seenList[i];
+      if (ref.dhash && hammingDistance(dhash, ref.dhash) <= UMBRAL_DUPLICADO_LOCAL) {
+        return ref.name || 'foto existente';
+      }
+    }
+    return null;
+  }
+
+  function compressImageElement(img) {
     var MAX_SIDE = 1600;
     var QUALITY = 0.80;
-    var img = await loadImageElement(file);
     var w = img.naturalWidth || img.width || 1200;
     var h = img.naturalHeight || img.height || 900;
     if (w > MAX_SIDE || h > MAX_SIDE) {
@@ -128,12 +181,37 @@
     return dataUrl.replace(/^data:[^;]+;base64,/, '');
   }
 
-  /* ---------- 3. Listado y Subida de Fotos de la UDA ---------- */
+  /* ---------- 3. Listado, Filtros estilo Fotos IA y Subida anti-duplicados ---------- */
   function setEvStatus(msg, isErr) {
     var st = el('ev-status');
     if (!st) return;
     st.textContent = msg || '';
     st.style.color = isErr ? 'var(--red)' : 'var(--ink-2)';
+  }
+
+  function renderEvSummaryChips() {
+    var host = el('ev-summary-chips');
+    if (!host) return;
+    var totalDrive = evState.files.length;
+    var totalDups = evState.duplicates.length;
+    var totalAll = totalDrive + totalDups;
+
+    if (!totalAll) {
+      host.innerHTML = '';
+      return;
+    }
+
+    var tabs = [
+      ['ALL', 'Todas', totalAll, ''],
+      ['DRIVE', 'En Drive (únicas)', totalDrive, 'fia-chip-blue'],
+      ['DUPS', 'Repetidas (no guardadas)', totalDups, 'fia-chip-muted']
+    ];
+
+    host.innerHTML = tabs.map(function (t) {
+      var active = evState.filterView === t[0] ? ' on' : '';
+      return '<button type="button" class="fia-chip ' + t[3] + active + '" data-ev-filter="' + t[0] + '">' +
+        esc(t[1]) + ' <b>' + t[2] + '</b></button>';
+    }).join('');
   }
 
   function renderEvidenciasGallery() {
@@ -144,50 +222,95 @@
       cntBadge.textContent = String(evState.files.length);
       cntBadge.classList.toggle('hidden', evState.files.length === 0);
     }
+
     if (folderBox) {
       var isProv = !!(typeof currentAccount !== 'undefined' && currentAccount && currentAccount.isProvider);
-      if (!isProv && evState.folderUrl) {
+      if (!isProv && (evState.folderUrl || evState.files.length)) {
         folderBox.classList.remove('hidden');
-        folderBox.innerHTML =
-          '<a href="' + esc(evState.folderUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-line btn-xs">' +
-            '<i class="fa-solid fa-folder-open"></i> Abrir carpeta en Drive' +
-          '</a>' +
-          (typeof can === 'function' && can('links.add')
-            ? '<button type="button" class="btn btn-line btn-xs" onclick="linkEvidenciaFolderToExpediente()"><i class="fa-solid fa-plus"></i> Guardar carpeta en Expediente</button>'
-            : '');
+        var btns = [];
+        if (evState.files.length) {
+          btns.push('<button type="button" class="btn btn-primary btn-xs" data-ev-action="open-fia">Usar en Fotos IA</button>');
+        }
+        if (evState.folderUrl) {
+          btns.push('<a href="' + esc(evState.folderUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-line btn-xs"><i class="fa-solid fa-folder-open"></i> Abrir carpeta en Drive</a>');
+          if (typeof can === 'function' && can('links.add')) {
+            btns.push('<button type="button" class="btn btn-line btn-xs" data-ev-action="link-exp"><i class="fa-solid fa-plus"></i> Guardar en Expediente</button>');
+          }
+        }
+        folderBox.innerHTML = btns.join('');
       } else {
         folderBox.classList.add('hidden');
         folderBox.innerHTML = '';
       }
     }
 
+    renderEvSummaryChips();
+
     if (!grid) return;
     if (evState.loading) {
-      grid.innerHTML = '<div class="ev-empty">Consultando fotos de esta asignación…</div>';
-      return;
-    }
-    if (!evState.files.length) {
-      grid.innerHTML = '<div class="ev-empty">Aún no hay fotos cargadas. Toca <b>Subir todas las fotos</b> para cargar todo el lote de una sola vez.</div>';
+      grid.innerHTML = '<div class="ev-empty">Consultando fotos de esta asignación en Google Drive…</div>';
       return;
     }
 
-    grid.innerHTML = evState.files.map(function (f, i) {
-      var dateStr = '';
-      if (f.createdAt) {
-        try {
-          dateStr = new Date(f.createdAt).toLocaleString('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
-        } catch (e) {}
+    var cards = [];
+    if (evState.filterView === 'ALL' || evState.filterView === 'DRIVE') {
+      evState.files.forEach(function (f, i) {
+        var dateStr = '';
+        if (f.createdAt) {
+          try {
+            dateStr = new Date(f.createdAt).toLocaleString('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+          } catch (e) {}
+        }
+        var thumb = f.localPreview || f.thumbUrl || '';
+        cards.push(
+          '<article class="ev-photo-card ev-card-drive" data-ev-open="' + i + '" role="button" tabindex="0">' +
+            '<div class="ev-thumb-wrap">' +
+              (thumb ? '<img src="' + esc(thumb) + '" alt="' + esc(f.name || 'Foto') + '" loading="lazy">' : '<div class="ev-no-thumb"><i class="fa-solid fa-images"></i></div>') +
+              '<span class="ev-badge ev-badge-drive">En Drive</span>' +
+            '</div>' +
+            '<div class="ev-meta">' +
+              '<strong title="' + esc(f.name || '') + '">' + esc(f.name || ('Foto ' + (i + 1))) + '</strong>' +
+              '<small>' + esc(dateStr || 'Guardada en carpeta') + '</small>' +
+            '</div>' +
+          '</article>'
+        );
+      });
+    }
+
+    if (evState.filterView === 'ALL' || evState.filterView === 'DUPS') {
+      evState.duplicates.forEach(function (d, idx) {
+        cards.push(
+          '<article class="ev-photo-card ev-card-dup" data-ev-dup="' + idx + '">' +
+            '<div class="ev-thumb-wrap">' +
+              (d.thumbUrl ? '<img src="' + esc(d.thumbUrl) + '" alt="' + esc(d.name || 'Repetida') + '" loading="lazy">' : '<div class="ev-no-thumb"><i class="fa-solid fa-images"></i></div>') +
+              '<span class="ev-badge ev-badge-dup">Repetida · Omitida</span>' +
+            '</div>' +
+            '<div class="ev-meta">' +
+              '<strong title="' + esc(d.name || '') + '">' + esc(d.name || 'Foto duplicada') + '</strong>' +
+              '<small>Idéntica a ' + esc(d.dupOf || 'otra foto') + ' (no subida)</small>' +
+            '</div>' +
+          '</article>'
+        );
+      });
+    }
+
+    if (!cards.length) {
+      grid.innerHTML = evState.filterView === 'DUPS'
+        ? '<div class="ev-empty">No se detectaron fotos repetidas en esta sesión.</div>'
+        : '<div class="ev-empty">Aún no hay fotos cargadas. Toca <b>Subir todas las fotos</b> para guardar tu lote en Drive (las repetidas se omiten automáticamente).</div>';
+      return;
+    }
+
+    grid.innerHTML = cards.join('');
+  }
+
+  function clearDuplicateUrls() {
+    evState.duplicates.forEach(function (d) {
+      if (d.thumbUrl && d.thumbUrl.indexOf('blob:') === 0) {
+        try { URL.revokeObjectURL(d.thumbUrl); } catch (_) {}
       }
-      var thumb = f.thumbUrl || f.localPreview || '';
-      return '<article class="ev-photo-card" onclick="openEvidenciaLightbox(' + i + ')" role="button" tabindex="0">' +
-        '<div class="ev-thumb-wrap">' +
-          (thumb ? '<img src="' + esc(thumb) + '" alt="' + esc(f.name || 'Foto') + '" loading="lazy">' : '<div class="ev-no-thumb"><i class="fa-solid fa-images"></i></div>') +
-        '</div>' +
-        '<div class="ev-meta">' +
-          '<strong>' + esc(dateStr || f.name || ('Foto ' + (i + 1))) + '</strong>' +
-        '</div>' +
-      '</article>';
-    }).join('');
+    });
+    evState.duplicates = [];
   }
 
   window.initEvidenciasForDrawer = function (u) {
@@ -196,7 +319,9 @@
     evState.udaCode = u.uda;
     evState.udaObj = u;
     if (changedUda) {
+      clearDuplicateUrls();
       evState.files = [];
+      evState.filterView = 'ALL';
       evState.folderUrl = '';
       evState.folderName = '';
       setEvStatus('');
@@ -204,22 +329,37 @@
     renderEvidenciasGallery();
   };
 
+  async function fetchDriveFilesForUda(udaCode) {
+    var res = await api('provider-photos-list', { uda: udaCode });
+    if (res.notConfigured) return res;
+    var list = Array.isArray(res.files) ? res.files : [];
+    list.forEach(function (f) {
+      f.dhash = extractDhashFromFileObj(f);
+    });
+    return {
+      ok: true,
+      files: list,
+      folderUrl: res.folderUrl || '',
+      folderName: res.folderName || ''
+    };
+  }
+
   window.loadEvidenciasForCurrentUda = async function (silent) {
     if (!evState.udaCode || evState.loading) return;
     evState.loading = true;
     if (!silent) renderEvidenciasGallery();
     try {
-      var res = await api('provider-photos-list', { uda: evState.udaCode });
+      var res = await fetchDriveFilesForUda(evState.udaCode);
       evState.loading = false;
       if (res.notConfigured) {
         setEvStatus(res.error || 'Almacenamiento en Google Drive pendiente de configurar.', false);
         renderEvidenciasGallery();
         return;
       }
-      evState.files = Array.isArray(res.files) ? res.files : [];
+      evState.files = res.files;
       evState.folderUrl = res.folderUrl || '';
       evState.folderName = res.folderName || '';
-      if (!silent) setEvStatus(evState.files.length ? (evState.files.length + ' foto(s) en la carpeta de esta asignación.') : '');
+      if (!silent) setEvStatus(evState.files.length ? (evState.files.length + ' foto(s) únicas en la carpeta de esta asignación.') : '');
       renderEvidenciasGallery();
     } catch (e) {
       evState.loading = false;
@@ -244,60 +384,120 @@
     var progTxt = el('ev-progress-text');
 
     evState.uploading = true;
-    setEvStatus('');
+    setEvStatus('Analizando huellas visuales para detectar repetidas…', false);
     if (progWrap) progWrap.classList.remove('hidden');
-    if (progBar) progBar.style.width = '2%';
-    if (progTxt) progTxt.textContent = 'Subiendo 0 de ' + rawFiles.length + ' fotos…';
+    if (progBar) progBar.style.width = '4%';
+    if (progTxt) progTxt.textContent = 'Analizando ' + rawFiles.length + ' foto(s)…';
 
-    var total = rawFiles.length;
-    var doneCount = 0;
+    // Asegurar que tenemos la lista más reciente de Drive antes de filtrar
+    try {
+      var latest = await fetchDriveFilesForUda(evState.udaCode);
+      if (latest.ok) {
+        evState.files = latest.files;
+        evState.folderUrl = latest.folderUrl || evState.folderUrl;
+        evState.folderName = latest.folderName || evState.folderName;
+      }
+    } catch (_) {}
+
+    var seenList = evState.files.map(function (f) {
+      return { dhash: extractDhashFromFileObj(f), name: f.name || 'Drive' };
+    });
+
+    var toUpload = [];
+    var dupCount = 0;
+
+    for (var i = 0; i < rawFiles.length; i++) {
+      var f = rawFiles[i];
+      try {
+        var img = await loadImageElement(f);
+        var dh = computeDhashFromImage(img);
+        var dupOf = findDuplicateMatch(dh, seenList);
+        if (dupOf) {
+          dupCount++;
+          evState.duplicates.unshift({
+            name: f.name || ('foto_' + (i + 1)),
+            dupOf: dupOf,
+            dhash: dh,
+            thumbUrl: URL.createObjectURL(f)
+          });
+        } else {
+          var b64 = compressImageElement(img);
+          seenList.push({ dhash: dh, name: f.name || ('foto_' + (i + 1)) });
+          toUpload.push({
+            origName: String(f.name || ('foto_' + (i + 1))).slice(0, 120),
+            dhash: dh,
+            b64: b64
+          });
+        }
+      } catch (err) {
+        // Ignorar imagen ilegible
+      }
+      if (progBar) progBar.style.width = Math.round(((i + 1) / rawFiles.length) * 35) + '%';
+      if (progTxt) progTxt.textContent = 'Revisando repetidas: ' + (i + 1) + ' de ' + rawFiles.length + '…';
+    }
+
+    renderEvidenciasGallery();
+
     var okCount = 0;
+    var serverDupCount = 0;
     var lastErr = '';
     var stopAll = false;
-    var cursor = 0;
-    var CONCURRENCY = 3;
+    var doneCount = 0;
+    var total = toUpload.length;
 
-    async function worker() {
-      while (!stopAll) {
-        var idx = cursor++;
-        if (idx >= total) break;
-        var f = rawFiles[idx];
-        try {
-          var b64 = await compressPhotoForDrive(f);
-          var upRes = await api('provider-photo-upload', {
-            uda: evState.udaCode,
-            origName: String(f.name || ('foto_' + (idx + 1))).slice(0, 120),
-            data: b64
-          });
-          if (upRes.notConfigured) {
-            lastErr = upRes.error || 'Falta configurar Google Drive en Ajustes.';
-            stopAll = true;
-            break;
+    if (total > 0) {
+      var cursor = 0;
+      var CONCURRENCY = 3;
+
+      async function worker() {
+        while (!stopAll) {
+          var idx = cursor++;
+          if (idx >= total) break;
+          var item = toUpload[idx];
+          try {
+            var upRes = await api('provider-photo-upload', {
+              uda: evState.udaCode,
+              origName: item.origName,
+              dhash: item.dhash,
+              data: item.b64
+            });
+            if (upRes.notConfigured) {
+              lastErr = upRes.error || 'Falta configurar Google Drive.';
+              stopAll = true;
+              break;
+            }
+            if (upRes.duplicate) {
+              serverDupCount++;
+              evState.duplicates.unshift({
+                name: item.origName,
+                dupOf: (upRes.file && upRes.file.name) || 'foto en Drive',
+                dhash: item.dhash,
+                thumbUrl: 'data:image/jpeg;base64,' + item.b64
+              });
+            } else if (upRes.file) {
+              upRes.file.dhash = item.dhash;
+              upRes.file.localPreview = 'data:image/jpeg;base64,' + item.b64;
+              evState.files.unshift(upRes.file);
+              okCount++;
+            }
+            if (upRes.folderUrl) evState.folderUrl = upRes.folderUrl;
+            if (upRes.folderName) evState.folderName = upRes.folderName;
+          } catch (err) {
+            lastErr = err.message || 'Error al subir fotografía.';
+          } finally {
+            doneCount++;
+            var pct = 35 + Math.round((doneCount / total) * 65);
+            if (progBar) progBar.style.width = pct + '%';
+            if (progTxt) progTxt.textContent = 'Subiendo ' + doneCount + ' de ' + total + ' foto(s) únicas a Drive…';
+            renderEvidenciasGallery();
           }
-          if (upRes.file) {
-            upRes.file.localPreview = 'data:image/jpeg;base64,' + b64;
-            evState.files.unshift(upRes.file);
-          }
-          if (upRes.folderUrl) evState.folderUrl = upRes.folderUrl;
-          if (upRes.folderName) evState.folderName = upRes.folderName;
-          okCount++;
-        } catch (err) {
-          lastErr = err.message || 'Error al subir fotografía.';
-        } finally {
-          doneCount++;
-          var pct = Math.round((doneCount / total) * 100);
-          if (progBar) progBar.style.width = pct + '%';
-          if (progTxt) progTxt.textContent = 'Subiendo ' + doneCount + ' de ' + total + ' fotos…';
-          renderEvidenciasGallery();
         }
       }
-    }
 
-    var workers = [];
-    for (var w = 0; w < Math.min(CONCURRENCY, total); w++) {
-      workers.push(worker());
+      var workers = [];
+      for (var w = 0; w < Math.min(CONCURRENCY, total); w++) workers.push(worker());
+      await Promise.all(workers);
     }
-    await Promise.all(workers);
 
     if (progBar) progBar.style.width = '100%';
     setTimeout(function () {
@@ -307,9 +507,17 @@
 
     evState.uploading = false;
     input.value = '';
+    renderEvidenciasGallery();
 
+    var totalSkipped = dupCount + serverDupCount;
     if (okCount > 0 && !lastErr) {
-      setEvStatus('Listo: se subieron ' + okCount + ' foto(s) a la carpeta de la asignación.', false);
+      setEvStatus(
+        'Listo: ' + okCount + ' foto(s) guardada(s) en Drive' +
+        (totalSkipped ? (' · ' + totalSkipped + ' repetida(s) omitida(s)') : '') + '.',
+        false
+      );
+    } else if (okCount === 0 && totalSkipped > 0 && !lastErr) {
+      setEvStatus('Todas las fotos seleccionadas (' + totalSkipped + ') ya existían o estaban repetidas; no se subió ningún duplicado.', false);
     } else if (okCount > 0 && lastErr) {
       setEvStatus('Se subieron ' + okCount + ' de ' + total + ' foto(s). Aviso: ' + lastErr, true);
     } else {
@@ -337,7 +545,7 @@
     var extLink = el('ev-lb-open-drive');
     if (!modal || !img) return;
     img.src = f.localPreview || (f.id ? ('https://drive.google.com/thumbnail?id=' + encodeURIComponent(f.id) + '&sz=w1600') : f.thumbUrl || '');
-    if (cap) cap.textContent = (f.description || f.name || '');
+    if (cap) cap.textContent = (f.name || f.description || '');
     var isProv = !!(typeof currentAccount !== 'undefined' && currentAccount && currentAccount.isProvider);
     if (extLink) {
       if (!isProv && f.url) {
@@ -354,6 +562,125 @@
     var modal = el('evLightboxModal');
     if (modal) modal.classList.remove('open');
   };
+
+  /* ---------- API compartida para vínculo bidireccional con Fotos IA ---------- */
+  window.EvidenciasDrive = {
+    listForUda: fetchDriveFilesForUda,
+    uploadUniqueFromFotosIa: async function (udaCode, uniquePhotos, onStatus) {
+      if (!udaCode || !Array.isArray(uniquePhotos) || !uniquePhotos.length) return { uploaded: 0, skipped: 0 };
+      var existing = [];
+      try {
+        var res = await fetchDriveFilesForUda(udaCode);
+        if (res.notConfigured) return { uploaded: 0, skipped: 0, notConfigured: true };
+        if (res.ok) {
+          existing = res.files;
+          if (evState.udaCode === udaCode) {
+            evState.files = res.files;
+            evState.folderUrl = res.folderUrl || evState.folderUrl;
+            evState.folderName = res.folderName || evState.folderName;
+          }
+        }
+      } catch (_) {
+        return { uploaded: 0, skipped: 0, error: true };
+      }
+
+      var seenList = existing.map(function (f) {
+        return { dhash: extractDhashFromFileObj(f), name: f.name || 'Drive' };
+      });
+
+      var queue = [];
+      var skipped = 0;
+      for (var i = 0; i < uniquePhotos.length; i++) {
+        var p = uniquePhotos[i];
+        if (!p || !p.file || p.omitLocal) continue;
+        var dh = p.dhash || '';
+        if (dh && findDuplicateMatch(dh, seenList)) {
+          skipped++;
+          continue;
+        }
+        seenList.push({ dhash: dh, name: p.name });
+        queue.push(p);
+      }
+
+      if (!queue.length) {
+        if (typeof onStatus === 'function' && skipped) {
+          onStatus('Carpeta Drive al día (' + skipped + ' foto(s) ya respaldadas).');
+        }
+        return { uploaded: 0, skipped: skipped };
+      }
+
+      if (typeof onStatus === 'function') {
+        onStatus('Respaldando ' + queue.length + ' foto(s) nueva(s) en carpeta Drive…');
+      }
+
+      var uploaded = 0;
+      for (var j = 0; j < queue.length; j++) {
+        var item = queue[j];
+        try {
+          var img = await loadImageElement(item.file);
+          var dhUse = item.dhash || computeDhashFromImage(img);
+          var b64 = compressImageElement(img);
+          var upRes = await api('provider-photo-upload', {
+            uda: udaCode,
+            origName: String(item.name || ('foto_' + (j + 1))).slice(0, 120),
+            dhash: dhUse,
+            data: b64
+          });
+          if (upRes.ok && !upRes.duplicate && upRes.file) {
+            upRes.file.dhash = dhUse;
+            upRes.file.localPreview = 'data:image/jpeg;base64,' + b64;
+            if (evState.udaCode === udaCode) {
+              evState.files.unshift(upRes.file);
+              if (upRes.folderUrl) evState.folderUrl = upRes.folderUrl;
+              if (upRes.folderName) evState.folderName = upRes.folderName;
+            }
+            uploaded++;
+          } else if (upRes.duplicate) {
+            skipped++;
+          }
+        } catch (_) {}
+      }
+
+      if (evState.udaCode === udaCode) renderEvidenciasGallery();
+      if (typeof onStatus === 'function') {
+        onStatus(
+          'Drive sincronizado: ' + uploaded + ' foto(s) guardada(s)' +
+          (skipped ? (' · ' + skipped + ' ya existían') : '') + '.'
+        );
+      }
+      return { uploaded: uploaded, skipped: skipped };
+    }
+  };
+
+  /* ---------- Delegación de eventos (compatible 100% con DOMPurify) ---------- */
+  document.addEventListener('click', function (ev) {
+    var chip = ev.target.closest('[data-ev-filter]');
+    if (chip) {
+      evState.filterView = chip.getAttribute('data-ev-filter') || 'ALL';
+      renderEvidenciasGallery();
+      return;
+    }
+    var openCard = ev.target.closest('[data-ev-open]');
+    if (openCard) {
+      var idx = parseInt(openCard.getAttribute('data-ev-open'), 10);
+      if (!isNaN(idx)) window.openEvidenciaLightbox(idx);
+      return;
+    }
+    var actEl = ev.target.closest('[data-ev-action]');
+    if (actEl) {
+      var act = actEl.getAttribute('data-ev-action');
+      if (act === 'go-evidencias' && typeof switchDrawerTab === 'function') {
+        switchDrawerTab('tab-evidencias');
+      } else if (act === 'link-exp') {
+        window.linkEvidenciaFolderToExpediente();
+      } else if (act === 'open-fia') {
+        if (typeof switchDrawerTab === 'function') switchDrawerTab('tab-fotos-ia');
+        if (typeof window.loadFiaPhotosFromDrive === 'function') {
+          setTimeout(function () { window.loadFiaPhotosFromDrive(); }, 120);
+        }
+      }
+    }
+  });
 
   /* ---------- 4. Configuración del Puente Google Drive en Ajustes (Admin) ---------- */
   window.loadAdminDriveSettings = async function () {
@@ -375,7 +702,7 @@
       if (st) {
         st.textContent = res.driveConfigured
           ? 'Puente activo y configurado en el servidor.'
-          : 'Pendiente: pega la URL de tu Google Apps Script para crear carpetas automáticas por asignación.';
+          : 'Usando puente de Google Drive configurado en Vercel (GDRIVE_WEBHOOK_URL).';
       }
     } catch (e) {
       if (st) st.textContent = e.message || '';
@@ -408,82 +735,5 @@
     } finally {
       if (btn) btn.disabled = false;
     }
-  };
-
-  window.copyGoogleAppsScriptTemplate = function () {
-    var secIn = el('drive-webhook-secret');
-    var chosenSecret = (secIn && secIn.value.trim()) ? secIn.value.trim() : ('itsmaid_drive_' + Math.random().toString(36).slice(2, 12));
-    if (secIn && !secIn.value.trim()) secIn.value = chosenSecret;
-
-    var scriptCode = [
-      "const ROOT_FOLDER_ID = 'PEGA_AQUI_EL_ID_DE_TU_CARPETA_DE_DRIVE';",
-      "const WEBHOOK_SECRET = '" + chosenSecret.replace(/'/g, '') + "';",
-      "",
-      "function sanitizeName_(s) {",
-      "  return String(s || '').replace(/[\\\\/:*?\"<>|#]+/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 120);",
-      "}",
-      "function getOrCreateUdaFolder_(root, folderName, udaCode) {",
-      "  const cleanTarget = sanitizeName_(folderName);",
-      "  const codePrefix = sanitizeName_(udaCode);",
-      "  const it = root.getFolders();",
-      "  while (it.hasNext()) {",
-      "    const f = it.next();",
-      "    const n = f.getName();",
-      "    if (n === cleanTarget || (codePrefix && n.indexOf(codePrefix) === 0)) return f;",
-      "  }",
-      "  return root.createFolder(cleanTarget || codePrefix || 'UDA');",
-      "}",
-      "function jsonOut_(obj) {",
-      "  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);",
-      "}",
-      "function doPost(e) {",
-      "  try {",
-      "    const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');",
-      "    if (!WEBHOOK_SECRET || body.secret !== WEBHOOK_SECRET) return jsonOut_({ ok: false, error: 'Clave secreta no coincide.' });",
-      "    const root = DriveApp.getFolderById(ROOT_FOLDER_ID);",
-      "    const action = String(body.action || 'upload');",
-      "    if (action === 'ping') return jsonOut_({ ok: true, rootName: root.getName() });",
-      "    const udaCode = sanitizeName_(body.uda || '');",
-      "    const sucursal = sanitizeName_(body.sucursal || '');",
-      "    const cr = sanitizeName_(body.cr || '');",
-      "    if (!udaCode) return jsonOut_({ ok: false, error: 'Falta código de UDA.' });",
-      "    const folderLabel = [udaCode, sucursal, cr ? ('CR ' + cr) : ''].filter(Boolean).join(' · ');",
-      "    const udaFolder = getOrCreateUdaFolder_(root, folderLabel, udaCode);",
-      "    if (action === 'list') {",
-      "      const files = [];",
-      "      const fit = udaFolder.getFiles();",
-      "      while (fit.hasNext()) {",
-      "        const file = fit.next();",
-      "        if (String(file.getMimeType() || '').indexOf('image/') !== 0) continue;",
-      "        files.push({",
-      "          id: file.getId(), name: file.getName(), description: file.getDescription() || '',",
-      "          createdAt: file.getDateCreated().toISOString(), url: file.getUrl(),",
-      "          thumbUrl: 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w800'",
-      "        });",
-      "      }",
-      "      files.sort(function (a, b) { return b.createdAt.localeCompare(a.createdAt); });",
-      "      return jsonOut_({ ok: true, folderUrl: udaFolder.getUrl(), folderName: udaFolder.getName(), files: files.slice(0, 120) });",
-      "    }",
-      "    const origBase = sanitizeName_(String(body.origName || 'foto').replace(/\.[^.]+$/, '')).slice(0, 60);",
-      "    const autor = sanitizeName_(body.autor || 'tecnico');",
-      "    const rawB64 = String(body.data || '').replace(/^data:[^;]+;base64,/, '');",
-      "    if (!rawB64) return jsonOut_({ ok: false, error: 'Imagen vacía.' });",
-      "    const ts = Utilities.formatDate(new Date(), 'America/Tijuana', 'yyyy-MM-dd_HH-mm-ss');",
-      "    const fileName = [ts, origBase].filter(Boolean).join('_') + '.jpg';",
-      "    const saved = udaFolder.createFile(Utilities.newBlob(Utilities.base64Decode(rawB64), 'image/jpeg', fileName));",
-      "    saved.setDescription('Subido por ' + autor);",
-      "    return jsonOut_({",
-      "      ok: true, folderUrl: udaFolder.getUrl(), folderName: udaFolder.getName(),",
-      "      file: { id: saved.getId(), name: saved.getName(), description: saved.getDescription() || '', createdAt: saved.getDateCreated().toISOString(), url: saved.getUrl(), thumbUrl: 'https://drive.google.com/thumbnail?id=' + saved.getId() + '&sz=w800' }",
-      "    });",
-      "  } catch (err) {",
-      "    return jsonOut_({ ok: false, error: String(err && err.message ? err.message : err) });",
-      "  }",
-      "}"
-    ].join('\n');
-
-    navigator.clipboard.writeText(scriptCode);
-    var st = el('drive-cfg-status');
-    if (st) st.textContent = 'Código copiado al portapapeles con tu clave secreta lista. Pégalo en script.google.com y coloca el ID de tu carpeta.';
   };
 })();

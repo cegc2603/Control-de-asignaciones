@@ -840,8 +840,8 @@ async function handleProviderPhotos(req, res, session, mode) {
   return res.status(403).json({ error: 'No tienes asignado este servicio.' });
  }
 
- const webhookUrl = ctx.config.driveWebhookUrl;
- const webhookSecret = ctx.config.driveWebhookSecret;
+ const webhookUrl = ctx.config.driveWebhookUrl || String(process.env.GDRIVE_WEBHOOK_URL || '').trim();
+ const webhookSecret = ctx.config.driveWebhookSecret || String(process.env.GDRIVE_WEBHOOK_TOKEN || '').trim();
  if (!webhookUrl || !webhookSecret) {
   return res.status(200).json({
    ok: false,
@@ -857,10 +857,11 @@ async function handleProviderPhotos(req, res, session, mode) {
   try {
    const r = await fetch(webhookUrl, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     redirect: 'follow',
     body: JSON.stringify({
      secret: webhookSecret,
+     token: webhookSecret,
      action: 'list',
      uda: targetUda.uda,
      sucursal: targetUda.sucursal || '',
@@ -884,8 +885,47 @@ async function handleProviderPhotos(req, res, session, mode) {
   }
  }
 
+ if (mode === 'download') {
+  if (account.isProvider) {
+   return res.status(403).json({ error: 'Descarga directa no habilitada para cuentas de proveedor.' });
+  }
+  const fileId = String(body.fileId || '').trim();
+  if (!fileId || !/^[a-zA-Z0-9_-]{10,120}$/.test(fileId)) {
+   return res.status(400).json({ error: 'Identificador de archivo inválido.' });
+  }
+  try {
+   const r = await fetch(webhookUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    redirect: 'follow',
+    body: JSON.stringify({
+     secret: webhookSecret,
+     token: webhookSecret,
+     action: 'download',
+     uda: targetUda.uda,
+     fileId
+    }),
+    signal: AbortSignal.timeout(30000)
+   });
+   const d = await r.json().catch(() => ({}));
+   if (!r.ok || d.ok === false || !d.data) {
+    return res.status(502).json({ error: d.error || 'No se pudo descargar la foto desde Google Drive.' });
+   }
+   return res.status(200).json({
+    ok: true,
+    id: d.id || fileId,
+    name: d.name || 'foto.jpg',
+    mimeType: d.mimeType || 'image/jpeg',
+    data: d.data
+   });
+  } catch {
+   return res.status(504).json({ error: 'Tiempo agotado al descargar la foto desde Google Drive.' });
+  }
+ }
+
  // mode === 'upload'
  const origName = String(body.origName || 'foto').trim().slice(0, 120);
+ const dhash = String(body.dhash || '').replace(/[^01]/g, '').slice(0, 128);
  const rawB64 = String(body.data || '').replace(/^data:[^;]+;base64,/, '').trim();
  if (!rawB64 || rawB64.length > 3600000) {
   return res.status(400).json({ error: 'Imagen vacía o demasiado pesada (máximo ~2.5 MB comprimida).' });
@@ -894,15 +934,17 @@ async function handleProviderPhotos(req, res, session, mode) {
  try {
   const r = await fetch(webhookUrl, {
    method: 'POST',
-   headers: { 'Content-Type': 'application/json' },
+   headers: { 'Content-Type': 'text/plain;charset=utf-8' },
    redirect: 'follow',
    body: JSON.stringify({
     secret: webhookSecret,
+    token: webhookSecret,
     action: 'upload',
     uda: targetUda.uda,
     sucursal: targetUda.sucursal || '',
     cr: targetUda.cr || '',
     origName,
+    dhash,
     autor: account.isProvider ? `${account.username} (${account.providerName})` : account.username,
     data: rawB64
    }),
@@ -914,6 +956,7 @@ async function handleProviderPhotos(req, res, session, mode) {
   }
   return res.status(200).json({
    ok: true,
+   duplicate: Boolean(d.duplicate),
    file: d.file || null,
    folderName: d.folderName || '',
    folderUrl: account.isProvider ? '' : (d.folderUrl || '')
@@ -1130,6 +1173,7 @@ export default async function handler(req,res){
  if(action==='admin-drive-config')return handleAdminDriveConfig(req,res,session);
  if(action==='provider-photos-list')return handleProviderPhotos(req,res,session,'list');
  if(action==='provider-photo-upload')return handleProviderPhotos(req,res,session,'upload');
+ if(action==='provider-photo-download')return handleProviderPhotos(req,res,session,'download');
  if(action==='manto-levantamientos')return handleMantoLevantamientos(req,res,session);
  if(action==='gastos-drive-upload')return handleGastosDriveUpload(req,res,session);
 

@@ -34,7 +34,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/app.css?v=20261216f">
-<link rel="stylesheet" href="/enterprise.css?v=20261218c">
+<link rel="stylesheet" href="/enterprise.css?v=20261218d">
 <meta name="robots" content="noindex,nofollow">
 </head>
 <body>
@@ -1708,6 +1708,7 @@
             <h3>Fotos cargadas en esta asignación</h3>
             <div id="ev-folder-actions" class="row-btns hidden" style="margin:0"></div>
           </div>
+          <div id="ev-summary-chips" class="fia-chips" style="margin-bottom:10px"></div>
           <div id="ev-gallery-grid" class="ev-gallery-grid"></div>
         </div>
       </div>
@@ -1796,7 +1797,7 @@
               <span class="fia-icon-badge"><i class="fa-solid fa-wand-magic-sparkles"></i></span>
               <h3>Generador Fotográfico de Obra</h3>
             </div>
-            <span class="pill pill-aqua" id="fia-cache-badge">0 en memoria</span>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><button type="button" id="btn-fia-load-drive" class="btn btn-line btn-xs" onclick="loadFiaPhotosFromDrive()" title="Traer las fotos guardadas en la carpeta de Drive de esta asignación"><i class="fa-solid fa-folder-open"></i> Cargar de Drive</button><span class="pill pill-aqua" id="fia-cache-badge">0 en memoria</span></div>
           </div>
 
           <div class="fia-upload-grid">
@@ -1812,6 +1813,7 @@
               <input type="file" id="fia-photos-input" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple onchange="onFiaPhotosSelected(event)">
             </label>
           </div>
+          <div id="fia-drive-sync-status" style="font-size:11.5px;color:#0f766e;font-weight:600;margin:6px 0 2px;min-height:16px"></div>
 
           <div class="fia-cfg-row">
             <label class="fia-cfg-field">
@@ -2377,11 +2379,11 @@
 <script src="/calendario.js?v=20261218a" defer></script>
 <script src="/mobile-ui.js?v=20261215f" defer></script>
 <script src="/mini-zip.js?v=20261215f" defer></script>
-<script src="/fotos-ia.js?v=20261218c" defer></script>
+<script src="/fotos-ia.js?v=20261218d" defer></script>
 <script src="/gastos-drive.js?v=20261218d" defer></script>
 <script src="/manto.js?v=20261216f" defer></script>
 <script src="/manto-calendario.js?v=20261217i" defer></script>
-<script src="/evidencias.js?v=20261217b" defer></script>
+<script src="/evidencias.js?v=20261218a" defer></script>
 <script src="/enterprise-ui.js?v=20261217n" defer></script>
 </body>
 </html>

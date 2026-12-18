@@ -4732,3 +4732,90 @@ body[data-reactivate="false"] [data-reactivar-uda] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+
+/* ============================================================================
+   v51 — EVIDENCIAS EN SITIO CON TARJETAS ESTILO FOTOS IA + BADGE REPETIDAS
+   ============================================================================ */
+#tab-evidencias .ev-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 12px;
+}
+#tab-evidencias .ev-photo-card {
+  border-radius: 10px;
+  border: 1px solid #dbe4f0;
+  background: #ffffff;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: transform .12s ease, box-shadow .12s ease;
+  cursor: pointer;
+}
+#tab-evidencias .ev-photo-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, .08);
+}
+#tab-evidencias .ev-card-dup {
+  border-color: #fecaca;
+  background: #fffafb;
+  opacity: .88;
+  cursor: default;
+}
+#tab-evidencias .ev-card-dup:hover {
+  transform: none;
+  box-shadow: none;
+}
+#tab-evidencias .ev-thumb-wrap {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: #0f172a;
+  overflow: hidden;
+}
+#tab-evidencias .ev-thumb-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+#tab-evidencias .ev-badge {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 99px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, .18);
+}
+#tab-evidencias .ev-badge-drive {
+  background: rgba(236, 253, 245, .95);
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+#tab-evidencias .ev-badge-dup {
+  background: rgba(254, 242, 242, .96);
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+#tab-evidencias .ev-meta {
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+#tab-evidencias .ev-meta strong {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#tab-evidencias .ev-meta small {
+  font-size: 10.5px;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
