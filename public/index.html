@@ -1532,7 +1532,7 @@
 
             <div class="f span-all ent-reagenda-wrap">
               <label class="switch ent-reagenda-switch" style="margin:0">
-                <input type="checkbox" id="edit-cert-reagenda" onchange="toggleCertReagenda()">
+                <input type="checkbox" id="edit-cert-reagenda" onchange="toggleCertReagenda(); if(typeof updateDrawerDirtyState==='function')updateDrawerDirtyState();">
                 <span>Esperando reagendación de certificación / acceso detenido</span>
               </label>
               <div id="wrap-cert-reagenda-motivo" class="ent-reagenda-motivo hidden">
@@ -2374,7 +2374,7 @@
 </div>
 <script src="/vendor/purify.min.js" defer></script>
 <script src="/sanitize.js?v=20261218a" defer></script>
-<script src="/app.js?v=20261218j" defer></script>
+<script src="/app.js?v=20261218k" defer></script>
 <script src="/cloud.js?v=20261216f" defer></script>
 <script src="/permissions-ui.js?v=20261217k" defer></script>
 <script src="/documents.js" defer></script>

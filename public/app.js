@@ -919,8 +919,27 @@ function packVisitasForStorage(visitasArr, metaObj) {
     return packed;
 }
 function toggleCertReagenda() {
-    const on = !!document.getElementById('edit-cert-reagenda')?.checked;
-    document.getElementById('wrap-cert-reagenda-motivo')?.classList.toggle('hidden', !on);
+    const chk = document.getElementById('edit-cert-reagenda');
+    const on = !!chk?.checked;
+    let wrap = document.getElementById('wrap-cert-reagenda-motivo');
+    if (!wrap && chk) {
+        const host = chk.closest('.ent-reagenda-wrap') || chk.closest('.f') || chk.parentElement;
+        if (host) {
+            wrap = document.createElement('div');
+            wrap.id = 'wrap-cert-reagenda-motivo';
+            wrap.className = 'ent-reagenda-motivo';
+            wrap.innerHTML = '<label for="edit-cert-reagenda-motivo">Motivo</label><input type="text" id="edit-cert-reagenda-motivo" maxlength="300" placeholder="Ej. Acceso detenido, falta guardia, reagendar con sucursal">';
+            host.appendChild(wrap);
+        }
+    }
+    if (wrap) {
+        wrap.classList.toggle('hidden', !on);
+        wrap.style.display = on ? '' : 'none';
+    }
+    if (on) {
+        const inp = document.getElementById('edit-cert-reagenda-motivo');
+        if (inp && document.activeElement === chk) setTimeout(() => inp.focus(), 20);
+    }
 }
 function setDrawerStatusSmart(nextStatus) {
     const sel = document.getElementById('edit-estatus');
