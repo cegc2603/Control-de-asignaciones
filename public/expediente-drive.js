@@ -9,7 +9,7 @@
   'use strict';
 
   var SMALL_UPLOAD_BYTES = 3.2 * 1024 * 1024; // <= 3.2 MB vía Vercel
-  var MAX_DIRECT_BYTES = 150 * 1024 * 1024;   // Hasta 150 MB directo a Google Drive
+  var MAX_DIRECT_BYTES = 35 * 1024 * 1024;    // Hasta 35 MB directo a Apps Script
 
   var SLOTS = [
     {
@@ -410,56 +410,55 @@
     });
   }
 
-  var CHUNK_BYTES = 2 * 1024 * 1024; // 2 MB por fragmento (~2.7 MB base64, seguro en Vercel)
-
-  function blobToBase64(blob) {
-    return new Promise(function (resolve, reject) {
-      var reader = new FileReader();
-      reader.onerror = function () { reject(new Error('No se pudo leer un fragmento del archivo.')); };
-      reader.onload = function () {
-        var res = String(reader.result || '');
-        resolve(res.split(',')[1] || '');
-      };
-      reader.readAsDataURL(blob);
-    });
-  }
-
   async function uploadDirectToDrive(udaCode, udaObj, slotId, kind, file, mimeType, onProgress) {
-    if (file.size > MAX_DIRECT_BYTES) {
-      throw new Error('"' + file.name + '" supera el límite de 150 MB.');
-    }
-    var totalChunks = Math.max(1, Math.ceil(file.size / CHUNK_BYTES));
-    var uploadId = 'up_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
-    var lastRes = null;
-
-    for (var i = 0; i < totalChunks; i++) {
-      var start = i * CHUNK_BYTES;
-      var end = Math.min(file.size, start + CHUNK_BYTES);
-      var b64 = await blobToBase64(file.slice(start, end));
-      if (typeof onProgress === 'function') {
-        onProgress(Math.min(99, Math.round(((i + 0.5) / totalChunks) * 100)));
-      }
-      lastRes = await api('expediente-drive', {
-        subAction: 'chunk-upload',
-        uda: udaCode,
-        sucursal: udaObj ? (udaObj.sucursal || '') : '',
-        cr: udaObj ? (udaObj.cr || '') : '',
-        slot: slotId,
-        kind: kind,
-        name: file.name,
-        mimeType: mimeType,
-        uploadId: uploadId,
-        chunkIndex: i,
-        totalChunks: totalChunks,
-        base64: b64
-      });
-      if (!lastRes || lastRes.ok === false) {
-        throw new Error((lastRes && lastRes.error) || 'Error al subir fragmento ' + (i + 1) + ' de ' + totalChunks + '.');
-      }
+    var MAX_GAS_BYTES = 35 * 1024 * 1024; // ~35 MB reales (~47 MB en base64, dentro del tope de 50 MB de Apps Script)
+    if (file.size > MAX_GAS_BYTES) {
+      throw new Error('"' + file.name + '" supera los 35 MB permitidos por subida web. Guárdalo en tu carpeta local ASIGNACIONES y dale Actualizar.');
     }
 
+    if (typeof onProgress === 'function') onProgress(10);
+    var cfg = await api('expediente-drive', {
+      subAction: 'direct-config',
+      uda: udaCode
+    });
+    if (!cfg || !cfg.webhookUrl || !cfg.token) {
+      throw new Error((cfg && cfg.error) || 'No se pudo obtener configuración de subida directa.');
+    }
+
+    if (typeof onProgress === 'function') onProgress(25);
+    var b64 = await readFileAsBase64(file);
+    if (typeof onProgress === 'function') onProgress(55);
+
+    var payload = {
+      token: cfg.token,
+      secret: cfg.token,
+      tipo: 'expediente',
+      action: 'upload',
+      uda: udaCode,
+      sucursal: udaObj ? (udaObj.sucursal || '') : '',
+      cr: udaObj ? (udaObj.cr || '') : '',
+      slot: slotId,
+      kind: kind,
+      name: file.name,
+      mimeType: mimeType,
+      base64: b64,
+      autor: cfg.autor || 'operacion'
+    };
+
+    var r = await fetch(cfg.webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      redirect: 'follow',
+      body: JSON.stringify(payload)
+    });
+
+    if (typeof onProgress === 'function') onProgress(95);
+    var d = await r.json().catch(function () { return {}; });
+    if (!r.ok || !d || d.ok === false) {
+      throw new Error((d && d.error) || 'Google Apps Script rechazó el archivo pesado.');
+    }
     if (typeof onProgress === 'function') onProgress(100);
-    return lastRes || { ok: true };
+    return d;
   }
 
   async function uploadSingleFileToSlot(slotId, file, explicitKind) {

@@ -1168,12 +1168,13 @@ async function handleExpedienteDrive(req, res, session) {
   payload.totalChunks = totalChunks;
   payload.base64 = base64;
   payload.autor = account.username || 'operacion';
- } else if (subAction === 'init-upload') {
-  const fileId = String(body.fileId || '').trim();
-  if (!fileId || !/^[a-zA-Z0-9_-]{10,120}$/.test(fileId)) {
-   return res.status(400).json({ error: 'Identificador de archivo inválido.' });
-  }
-  payload.fileId = fileId;
+ } else if (subAction === 'direct-config') {
+  return res.status(200).json({
+   ok: true,
+   webhookUrl: webhookUrl,
+   token: webhookToken,
+   autor: account.username || 'operacion'
+  });
  } else if (subAction === 'delete') {
   const fileId = String(body.fileId || '').trim();
   if (!fileId || !/^[a-zA-Z0-9_-]{10,120}$/.test(fileId)) {
