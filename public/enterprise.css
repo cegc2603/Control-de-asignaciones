@@ -5116,3 +5116,64 @@ body[data-reactivate="false"] [data-reactivar-uda] {
   font-size: 10.5px;
   color: #64748b;
 }
+
+
+/* ============================================================================
+   v63 — BLOQUES VERDES DE EXPEDIENTE EN COMPLETADAS Y CANCELADAS (GANTT + TABLA)
+   ============================================================================ */
+.mg-head {
+  grid-template-columns: 356px minmax(520px, 1fr);
+}
+.mg-row {
+  grid-template-columns: 356px minmax(520px, 1fr);
+}
+.mg-head-left {
+  justify-content: space-between;
+  gap: 8px;
+}
+.mg-head-docs {
+  width: 48px;
+  text-align: center;
+  flex-shrink: 0;
+}
+.mg-left {
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px;
+}
+.mg-info {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.mg-docs {
+  width: 48px !important;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+.tbl-docs-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.tbl-docs-cnt {
+  font-size: 11px;
+  font-weight: 700;
+  color: #475569;
+  white-space: nowrap;
+}
+@media (max-width: 768px) {
+  .mg-head,
+  .mg-row {
+    grid-template-columns: 192px minmax(420px, 1fr) !important;
+  }
+  .mg-head-docs,
+  .mg-docs {
+    width: 38px !important;
+  }
+}

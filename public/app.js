@@ -233,11 +233,19 @@ function renderMiniGanttInto(containerId, list, isCancelledList) {
         const widthPct = Math.max(2.5, Math.min(100 - startPct, (durDays / totalDays) * 100));
         const barCls = isCancelledList ? 'm-cancel' : (u.estatus === 'Pagada' || u.fPago ? 'm-done' : 'm-work');
         const dateTxt = `${formatShort(u.fAsig)} – ${fmtD(info.overallEnd)}`;
+        const expProg = (typeof window.getExpedienteProgressForUda === 'function')
+            ? window.getExpedienteProgressForUda(u)
+            : { states: [u.vobo, u.accesos, u.cert, u.caratula, u.actaIni, u.actaEnt, u.ppt].map(f => f ? 'on' : ''), count: [u.vobo, u.accesos, u.cert, u.caratula, u.actaIni, u.actaEnt, u.ppt].filter(Boolean).length, total: 7 };
         return `
             <div class="mg-row" data-row-uda="${escapeText(u.uda)}" role="button" tabindex="0">
                 <div class="mg-left">
-                    <div class="mg-suc">${escapeText(u.sucursal)} <small>${escapeText(DocTools.stateName(u.region))}</small></div>
-                    <div class="mg-meta">${u.cr ? ('CR ' + escapeText(u.cr) + ' · ') : ''}<span class="${statusClass(u.estatus)}">${escapeText(displayStatus(u.estatus))}</span></div>
+                    <div class="mg-info">
+                        <div class="mg-suc">${escapeText(u.sucursal)} <small>${escapeText(DocTools.stateName(u.region))}</small></div>
+                        <div class="mg-meta">${u.cr ? ('CR ' + escapeText(u.cr) + ' · ') : ''}<span class="${statusClass(u.estatus)}">${escapeText(displayStatus(u.estatus))}</span></div>
+                    </div>
+                    <div class="docs mg-docs" title="Documentos cumplidos: ${expProg.count}/${expProg.total}">
+                        <div class="ticks">${expProg.states.map(s => `<i class="${s}"></i>`).join('')}</div>
+                    </div>
                 </div>
                 <div class="mg-track">
                     <div class="bar-m ${barCls}" style="left:${startPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%" title="${escapeText(u.sucursal)} · ${dateTxt}">
@@ -251,7 +259,7 @@ function renderMiniGanttInto(containerId, list, isCancelledList) {
 
     host.innerHTML = `
         <div class="mg-head">
-            <div class="mg-head-left">Asignación</div>
+            <div class="mg-head-left"><span>Asignación</span><span class="mg-head-docs">Docs</span></div>
             <div class="mg-head-track">${monthsHtml}</div>
         </div>
         <div class="mg-body">${rowsHtml}</div>
@@ -275,9 +283,10 @@ function renderCompletadasView() {
         gTot += uG;
         const expProg2 = (typeof window.getExpedienteProgressForUda === 'function')
             ? window.getExpedienteProgressForUda(u)
-            : { count: [u.vobo, u.accesos, u.cert, u.caratula, u.actaIni, u.actaEnt, u.ppt].filter(Boolean).length, total: 7 };
+            : { states: [u.vobo, u.accesos, u.cert, u.caratula, u.actaIni, u.actaEnt, u.ppt].map(f => f ? 'on' : ''), count: [u.vobo, u.accesos, u.cert, u.caratula, u.actaIni, u.actaEnt, u.ppt].filter(Boolean).length, total: 7 };
         const docsCount = expProg2.count;
         const docsTotal = expProg2.total;
+        const docStates2 = Array.isArray(expProg2.states) ? expProg2.states : [];
 
         return `
             <tr data-row-uda="${escapeText(u.uda)}" style="cursor:pointer">
@@ -287,7 +296,7 @@ function renderCompletadasView() {
                 <td>${escapeText(u.prov || '---')}</td>
                 <td>${u.fIni ? formatShort(u.fIni) : '---'}</td>
                 <td>${u.fFin ? formatShort(u.fFin) : '---'}</td>
-                <td><span class="pill ${docsCount===docsTotal?'pill-green':'pill-amber'}">${docsCount}/${docsTotal} docs</span></td>
+                <td><div class="tbl-docs-wrap" title="Documentos cumplidos: ${docsCount}/${docsTotal}"><div class="ticks">${docStates2.map(s => `<i class="${s}"></i>`).join('')}</div><small class="tbl-docs-cnt">${docsCount}/${docsTotal}</small></div></td>
                 <td>$${ventaNet.toLocaleString('es-MX', {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
                 <td><b>$${ventaIva.toLocaleString('es-MX', {minimumFractionDigits:2, maximumFractionDigits:2})}</b></td>
                 <td style="color:var(--red)">$${uG.toLocaleString('es-MX', {minimumFractionDigits:2, maximumFractionDigits:2})}</td>

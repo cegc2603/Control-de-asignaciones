@@ -301,6 +301,8 @@
       });
       if (changedUda && typeof saveData === 'function') saveData();
       if (typeof renderAll === 'function') renderAll();
+      if (typeof renderCompletadasView === 'function') renderCompletadasView();
+      if (typeof renderCanceladasView === 'function') renderCanceladasView();
     }
   }
 
@@ -889,7 +891,7 @@
     batchSyncRunning = true;
     try {
       var activeList = udas.filter(function (u) {
-        return u && u.uda && !/cancelad/i.test(String(u.estatus || ''));
+        return Boolean(u && u.uda);
       });
       var CHUNK = 25;
       var anyChanged = false;
@@ -917,8 +919,10 @@
         }
       }
 
-      if (anyChanged && typeof renderAll === 'function') {
-        renderAll();
+      if (anyChanged) {
+        if (typeof renderAll === 'function') renderAll();
+        if (typeof renderCompletadasView === 'function') renderCompletadasView();
+        if (typeof renderCanceladasView === 'function') renderCanceladasView();
       }
     } catch (_) {
     } finally {
