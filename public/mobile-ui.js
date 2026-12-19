@@ -1,6 +1,10 @@
 /* ============================================================================
-   MODO MÓVIL INTELIGENTE — Detección automática de celular, inicio en Calendario,
-   gestos swipe de mes, modo Tarjetas en Gantt y experiencia tipo App nativa.
+   MODO MÓVIL Y APP INSTALADA (PWA) — v66
+   - Detección automática de celular / PWA standalone
+   - Inicio inteligente en Calendario y memoria de pestaña activa
+   - Gestos swipe en Calendario y en el Visor de Vistas Previas (Anterior/Siguiente)
+   - Botón "Atrás" nativo en Android / PWA: cierra modales y Drawer antes de salir
+   - Auto-refresco al volver a abrir la App desde segundo plano
    ============================================================================ */
 (function () {
   'use strict';
@@ -10,6 +14,13 @@
   var autoLandingDone = false;
   var ganttMobMode = 'list'; // 'list' | 'chart'
   var ganttFiltersOpen = false;
+  var overlayHistoryPushed = false;
+  var handlingPopState = false;
+
+  function isStandalonePWA() {
+    return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      window.navigator.standalone === true;
+  }
 
   function detectPhoneDevice() {
     var ua = navigator.userAgent || '';
@@ -21,8 +32,11 @@
 
   function syncDeviceAttribute() {
     var isPhone = detectPhoneDevice();
+    var isPwa = isStandalonePWA();
     document.documentElement.dataset.device = isPhone ? 'mobile' : 'desktop';
+    document.documentElement.dataset.pwa = isPwa ? 'standalone' : 'browser';
     document.body.classList.toggle('is-mobile-device', isPhone);
+    document.body.classList.toggle('is-pwa-standalone', isPwa);
     applyMobileGanttState();
     return isPhone;
   }
@@ -67,14 +81,12 @@
     applyMobileGanttState();
   };
 
-  // Recordar qué pestaña eligió el usuario en esta sesión
   function wrapSwitchMainView() {
     if (typeof window.switchMainView !== 'function' || window.switchMainView._mobWrapped) return;
     var orig = window.switchMainView;
     var wrapped = function (view) {
       try { sessionStorage.setItem(VIEW_KEY, view); } catch (e) {}
       var res = orig.apply(this, arguments);
-      // Al cambiar de pestaña en móvil, subir el scroll del contenedor al inicio
       if (document.body.classList.contains('is-mobile-device')) {
         var pane = document.getElementById('view-' + view);
         var scroller = pane && pane.querySelector('.page-wrap');
@@ -86,7 +98,6 @@
     window.switchMainView = wrapped;
   }
 
-  // En celular, aterrizar automáticamente en Calendario al entrar a la app (ideal para revisión ejecutiva)
   function checkAutoLanding() {
     if (autoLandingDone) return;
     var appEl = document.getElementById('app');
@@ -101,7 +112,9 @@
 
     var remembered = null;
     try { remembered = sessionStorage.getItem(VIEW_KEY); } catch (e) {}
-    var targetView = remembered || 'calendario';
+    var reqView = '';
+    try { reqView = new URLSearchParams(window.location.search).get('view') || ''; } catch (e) {}
+    var targetView = reqView || remembered || 'calendario';
 
     var navBtn = document.getElementById('nav-' + targetView);
     if (navBtn && !navBtn.classList.contains('hidden') && typeof window.switchMainView === 'function') {
@@ -109,54 +122,142 @@
     }
   }
 
-  // Gestos táctiles y respuesta visual en Calendario
+  /* ---------- Gestos táctiles en Calendario y Visor de Archivos ---------- */
   function wireCalendarMobileTouch() {
     var calView = document.getElementById('view-calendario');
-    if (!calView || calView.dataset.mobWired === '1') return;
-    calView.dataset.mobWired = '1';
+    if (calView && calView.dataset.mobWired !== '1') {
+      calView.dataset.mobWired = '1';
+      var gridWrap = document.getElementById('cal-grid-wrap');
+      if (gridWrap) {
+        var sx = 0, sy = 0, tracking = false;
+        gridWrap.addEventListener('touchstart', function (e) {
+          if (e.touches.length !== 1) return;
+          sx = e.touches[0].clientX;
+          sy = e.touches[0].clientY;
+          tracking = true;
+        }, { passive: true });
 
-    // Gesto swipe horizontal en la cuadrícula del mes (izquierda = mes siguiente, derecha = mes anterior)
-    var gridWrap = document.getElementById('cal-grid-wrap');
-    if (gridWrap) {
-      var sx = 0, sy = 0, tracking = false;
-      gridWrap.addEventListener('touchstart', function (e) {
+        gridWrap.addEventListener('touchend', function (e) {
+          if (!tracking || !e.changedTouches.length) return;
+          tracking = false;
+          var dx = e.changedTouches[0].clientX - sx;
+          var dy = e.changedTouches[0].clientY - sy;
+          if (Math.abs(dx) > 62 && Math.abs(dx) > Math.abs(dy) * 1.8) {
+            if (typeof window.calShiftMonth === 'function') {
+              window.calShiftMonth(dx < 0 ? 1 : -1);
+            }
+          }
+        }, { passive: true });
+      }
+
+      calView.addEventListener('click', function (e) {
+        if (!document.body.classList.contains('is-mobile-device')) return;
+        var dayCell = e.target.closest('[data-cal-date]');
+        if (!dayCell) return;
+        var sideCard = calView.querySelector('.cal-side-card');
+        if (sideCard) {
+          sideCard.classList.remove('mob-flash');
+          void sideCard.offsetWidth;
+          sideCard.classList.add('mob-flash');
+        }
+      });
+    }
+
+    // Swipe horizontal en el modal de Vista Previa para cambiar de comprobante/documento
+    var prevBody = document.getElementById('gasto-preview-body');
+    if (prevBody && prevBody.dataset.mobWired !== '1') {
+      prevBody.dataset.mobWired = '1';
+      var px = 0, py = 0, pTrack = false;
+      prevBody.addEventListener('touchstart', function (e) {
         if (e.touches.length !== 1) return;
-        sx = e.touches[0].clientX;
-        sy = e.touches[0].clientY;
-        tracking = true;
+        px = e.touches[0].clientX;
+        py = e.touches[0].clientY;
+        pTrack = true;
       }, { passive: true });
-
-      gridWrap.addEventListener('touchend', function (e) {
-        if (!tracking || !e.changedTouches.length) return;
-        tracking = false;
-        var dx = e.changedTouches[0].clientX - sx;
-        var dy = e.changedTouches[0].clientY - sy;
-        if (Math.abs(dx) > 62 && Math.abs(dx) > Math.abs(dy) * 1.8) {
-          if (typeof window.calShiftMonth === 'function') {
-            window.calShiftMonth(dx < 0 ? 1 : -1);
+      prevBody.addEventListener('touchend', function (e) {
+        if (!pTrack || !e.changedTouches.length) return;
+        pTrack = false;
+        var dx = e.changedTouches[0].clientX - px;
+        var dy = e.changedTouches[0].clientY - py;
+        if (Math.abs(dx) > 68 && Math.abs(dx) > Math.abs(dy) * 1.8) {
+          if (typeof window.stepGastoPreview === 'function') {
+            window.stepGastoPreview(dx < 0 ? 1 : -1);
           }
         }
       }, { passive: true });
     }
-
-    // Al tocar un día en celular, resaltar feedback en la agenda inferior
-    calView.addEventListener('click', function (e) {
-      if (!document.body.classList.contains('is-mobile-device')) return;
-      var dayCell = e.target.closest('[data-cal-date]');
-      if (!dayCell) return;
-      var sideCard = calView.querySelector('.cal-side-card');
-      if (sideCard) {
-        sideCard.classList.remove('mob-flash');
-        void sideCard.offsetWidth;
-        sideCard.classList.add('mob-flash');
-      }
-    });
   }
 
-  // Permitir tocar la descripción del Drawer en móvil para expandirla o contraerla
+  /* ---------- Botón "Atrás" nativo en App / Celular ---------- */
+  function hasOpenOverlay() {
+    var drawer = document.getElementById('drawer');
+    var modal = document.querySelector('.modal.open');
+    return Boolean((drawer && drawer.classList.contains('open')) || modal);
+  }
+
+  function syncOverlayHistory() {
+    if (handlingPopState) return;
+    if (!document.body.classList.contains('is-mobile-device') && !isStandalonePWA()) return;
+    var open = hasOpenOverlay();
+    if (open && !overlayHistoryPushed) {
+      try {
+        history.pushState({ bbvaOverlay: true }, '');
+        overlayHistoryPushed = true;
+      } catch (_) {}
+    } else if (!open && overlayHistoryPushed) {
+      overlayHistoryPushed = false;
+    }
+  }
+
+  window.addEventListener('popstate', function () {
+    if (!overlayHistoryPushed) return;
+    handlingPopState = true;
+    overlayHistoryPushed = false;
+    try {
+      var prevModal = document.getElementById('gastoPreviewModal');
+      if (prevModal && prevModal.classList.contains('open') && typeof window.closeGastoPreviewModal === 'function') {
+        window.closeGastoPreviewModal();
+        return;
+      }
+      var cmdModal = document.getElementById('cmdModal');
+      if (cmdModal && cmdModal.classList.contains('open') && typeof window.closeCommandPalette === 'function') {
+        window.closeCommandPalette();
+        return;
+      }
+      var anyModal = document.querySelector('.modal.open');
+      if (anyModal) {
+        var closeBtn = anyModal.querySelector('.modal-head .x');
+        if (closeBtn) closeBtn.click();
+        else anyModal.classList.remove('open');
+        return;
+      }
+      var drawer = document.getElementById('drawer');
+      if (drawer && drawer.classList.contains('open')) {
+        if (drawer.classList.contains('has-photo-viewer') && typeof window.closeFiaPhotoViewer === 'function') {
+          window.closeFiaPhotoViewer();
+        } else if (typeof window.closeDrawer === 'function') {
+          window.closeDrawer();
+        }
+      }
+    } finally {
+      setTimeout(function () {
+        handlingPopState = false;
+        syncOverlayHistory();
+      }, 60);
+    }
+  });
+
+  // Tocar descripción en Drawer móvil para expandir/contraer
   document.addEventListener('click', function (e) {
     var desc = e.target.closest('#drawer-desc');
     if (desc) desc.classList.toggle('is-expanded');
+  });
+
+  // Al volver a la App instalada después de estar en segundo plano, sincronizar estado
+  window.addEventListener('pageshow', function (e) {
+    if (e.persisted && typeof pollState === 'function') {
+      try { pollState(); } catch (_) {}
+    }
   });
 
   function initMobileExperience() {
@@ -170,18 +271,25 @@
     wireCalendarMobileTouch();
     checkAutoLanding();
 
-    var appEl = document.getElementById('app');
-    if (appEl && 'MutationObserver' in window) {
-      new MutationObserver(function () {
-        wrapSwitchMainView();
-        checkAutoLanding();
-      }).observe(appEl, { attributes: true, attributeFilter: ['class'] });
+    if ('MutationObserver' in window) {
+      var appEl = document.getElementById('app');
+      if (appEl) {
+        new MutationObserver(function () {
+          wrapSwitchMainView();
+          checkAutoLanding();
+        }).observe(appEl, { attributes: true, attributeFilter: ['class'] });
+      }
+      var drawerEl = document.getElementById('drawer');
+      if (drawerEl) {
+        new MutationObserver(syncOverlayHistory).observe(drawerEl, { attributes: true, attributeFilter: ['class'] });
+      }
+      document.querySelectorAll('.modal').forEach(function (m) {
+        new MutationObserver(syncOverlayHistory).observe(m, { attributes: true, attributeFilter: ['class'] });
+      });
     }
   }
 
-  window.addEventListener('resize', function () {
-    syncDeviceAttribute();
-  });
+  window.addEventListener('resize', syncDeviceAttribute);
   window.addEventListener('orientationchange', function () {
     setTimeout(syncDeviceAttribute, 120);
   });
@@ -193,6 +301,7 @@
   }
   window.addEventListener('load', function () {
     wrapSwitchMainView();
+    wireCalendarMobileTouch();
     checkAutoLanding();
   });
 })();

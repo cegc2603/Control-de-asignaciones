@@ -1,38 +1,73 @@
 {
-  "id": "/",
+  "id": "/?pwa=v66",
   "name": "Control de asignaciones · ITS MAID",
   "short_name": "Asignaciones",
-  "description": "Calendario ejecutivo, asignaciones activas, cobranza y reportes preventivos.",
-  "start_url": "/",
+  "description": "Calendario ejecutivo, asignaciones activas, expedientes en Drive, gastos y reportes IA.",
+  "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#FFFFFF",
+  "background_color": "#0A2246",
   "theme_color": "#0A2246",
   "icons": [
     {
-      "src": "/brand/app-icon-192.png?v=20261216q",
+      "src": "/brand/app-icon-192.png?v=20261218v66",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/brand/app-icon-512.png?v=20261216q",
+      "src": "/brand/app-icon-512.png?v=20261218v66",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/brand/app-icon-192-maskable.png?v=20261216q",
+      "src": "/brand/app-icon-192-maskable.png?v=20261218v66",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "/brand/app-icon-512-maskable.png?v=20261216q",
+      "src": "/brand/app-icon-512-maskable.png?v=20261218v66",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Calendario",
+      "short_name": "Calendario",
+      "url": "/?source=pwa&view=calendario",
+      "icons": [
+        {
+          "src": "/brand/app-icon-192.png?v=20261218v66",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Activas",
+      "short_name": "Activas",
+      "url": "/?source=pwa&view=gantt",
+      "icons": [
+        {
+          "src": "/brand/app-icon-192.png?v=20261218v66",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Completadas",
+      "short_name": "Completadas",
+      "url": "/?source=pwa&view=completadas",
+      "icons": [
+        {
+          "src": "/brand/app-icon-192.png?v=20261218v66",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }
