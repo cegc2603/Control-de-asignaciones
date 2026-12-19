@@ -15,8 +15,8 @@
     {
       id: 'actas',
       title: 'Actas',
-      hint: 'Carpeta ACTAS · PDF',
-      reqs: [{ key: 'pdf', label: 'PDF', accept: '.pdf,application/pdf' }],
+      hint: 'Carpeta ACTAS · PDF o Word',
+      reqs: [{ key: 'any', label: 'Subir acta', accept: '.pdf,.doc,.docx,.jpg,.jpeg,.png,application/pdf,image/*' }],
       multiple: true,
       required: true,
       legacyChecks: [{ id: 'chk-actaini', prop: 'actaIni' }, { id: 'chk-actaent', prop: 'actaEnt' }]
@@ -525,7 +525,7 @@
     }
   }
 
-  function openExpedientePreview(fileId) {
+  async function openExpedientePreview(fileId) {
     var f = state.files.find(function (x) { return x.id === fileId; });
     if (!f) return;
 
@@ -555,13 +555,70 @@
       }
     }
 
-    bodyEl.innerHTML = '';
+    bodyEl.innerHTML = '<div style="color:#e2e8f0;padding:28px;text-align:center;font-size:13px">Preparando vista previa…</div>';
+    modal.classList.add('open');
+
+    var isImg = /\.(jpe?g|png|webp|gif)$/i.test(f.name || '') || String(f.mimeType || '').indexOf('image/') === 0;
+
+    try {
+      // Habilita permisos de lectura en Drive (archivos subidos desde PC no tenían ANYONE_WITH_LINK)
+      // y si es imagen o PDF ligero, trae también base64 directo por si el navegador bloquea iframes/cookies
+      var prep = await api('expediente-drive', {
+        subAction: 'share-preview',
+        uda: state.udaCode,
+        fileId: f.id
+      });
+
+      bodyEl.innerHTML = '';
+
+      if (isImg) {
+        var img = document.createElement('img');
+        img.src = (prep && prep.dataUrl)
+          ? prep.dataUrl
+          : ('https://drive.google.com/thumbnail?id=' + encodeURIComponent(f.id) + '&sz=w1600');
+        img.alt = f.name || 'Vista previa';
+        img.style.cssText = 'max-width:100%;max-height:70vh;object-fit:contain;margin:auto;display:block';
+        bodyEl.appendChild(img);
+        return;
+      }
+
+      if (f.kind === 'pdf' && prep && prep.base64) {
+        try {
+          var pdfjs = await import('/vendor/pdf.min.mjs');
+          pdfjs.GlobalWorkerOptions.workerSrc = '/vendor/pdf.worker.min.mjs';
+          var bin = atob(prep.base64);
+          var bytes = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          var task = pdfjs.getDocument({ data: bytes, isEvalSupported: false, useWasm: false });
+          var pdf = await task.promise;
+          var wrap = document.createElement('div');
+          wrap.style.cssText = 'width:100%;max-height:70vh;overflow:auto;padding:10px;box-sizing:border-box;text-align:center';
+          var maxPages = Math.min(pdf.numPages, 12);
+          for (var p = 1; p <= maxPages; p++) {
+            var page = await pdf.getPage(p);
+            var vp = page.getViewport({ scale: 1.3 });
+            var canvas = document.createElement('canvas');
+            canvas.width = vp.width;
+            canvas.height = vp.height;
+            canvas.style.cssText = 'max-width:100%;height:auto;display:block;margin:0 auto 12px;background:#fff;border-radius:4px;box-shadow:0 4px 16px rgba(0,0,0,.4)';
+            await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+            wrap.appendChild(canvas);
+          }
+          bodyEl.appendChild(wrap);
+          await task.destroy();
+          return;
+        } catch (_pdfErr) {}
+      }
+    } catch (_e) {
+      bodyEl.innerHTML = '';
+    }
+
+    // Respaldo universal con iframe de Drive (ya con permisos de vista actualizados)
     var iframe = document.createElement('iframe');
     iframe.src = 'https://drive.google.com/file/d/' + encodeURIComponent(f.id) + '/preview';
     iframe.allow = 'autoplay';
     iframe.style.cssText = 'width:100%;height:70vh;border:none;background:#fff';
     bodyEl.appendChild(iframe);
-    modal.classList.add('open');
   }
 
   async function deleteFileFromSlot(fileId) {
@@ -781,4 +838,124 @@
       await uploadSingleFileToSlot(slotId, files[i], '');
     }
   });
+
+  /* ---------- Auto-sincronización silenciosa (sin picar Actualizar) ---------- */
+  var batchSyncRunning = false;
+  var lastDrawerSyncAt = 0;
+
+  function computeProgressEntryFromRawFiles(rawFiles) {
+    var mapped = (Array.isArray(rawFiles) ? rawFiles : []).map(function (f) {
+      var sId = inferSlotFromFile(f);
+      return {
+        slot: sId,
+        kind: detectFileKind(f.name, f.mimeType, f.description, sId)
+      };
+    });
+    var reqSlots = SLOTS.filter(function (s) { return s.required; });
+    var completed = 0;
+    var states = [];
+    var flags = {};
+
+    reqSlots.forEach(function (slot) {
+      var sFiles = mapped.filter(function (x) { return x.slot === slot.id; });
+      var shortcut = slot.reqs.find(function (r) { return r.completesSlot; });
+      var pct = 0;
+      var done = false;
+      if (shortcut && sFiles.some(function (f) { return f.kind === shortcut.key; })) {
+        pct = 100;
+        done = true;
+      } else {
+        var normals = slot.reqs.filter(function (r) { return !r.completesSlot; });
+        var met = 0;
+        normals.forEach(function (req) {
+          if (sFiles.some(function (f) { return req.key === 'any' || f.kind === req.key; })) met++;
+        });
+        pct = normals.length ? Math.round((met / normals.length) * 100) : 0;
+        done = met >= normals.length;
+      }
+      if (done) completed++;
+      states.push(done ? 'on' : (pct > 0 ? 'half' : ''));
+      (slot.legacyChecks || []).forEach(function (chk) { flags[chk.prop] = done; });
+    });
+
+    return { states: states, count: completed, total: reqSlots.length, flags: flags, updatedAt: Date.now() };
+  }
+
+  async function runBackgroundBatchSync() {
+    if (batchSyncRunning) return;
+    if (typeof currentAccount !== 'undefined' && currentAccount && currentAccount.isProvider) return;
+    if (typeof udas === 'undefined' || !Array.isArray(udas) || !udas.length) return;
+
+    batchSyncRunning = true;
+    try {
+      var activeList = udas.filter(function (u) {
+        return u && u.uda && !/cancelad/i.test(String(u.estatus || ''));
+      });
+      var CHUNK = 25;
+      var anyChanged = false;
+
+      for (var i = 0; i < activeList.length; i += CHUNK) {
+        var slice = activeList.slice(i, i + CHUNK).map(function (u) {
+          return { uda: u.uda, sucursal: u.sucursal || '', cr: u.cr || '' };
+        });
+        var res = await api('expediente-drive', { subAction: 'batch-sync', items: slice });
+        if (res && res.results && typeof res.results === 'object') {
+          var cacheMap = readExpProgressCache();
+          Object.keys(res.results).forEach(function (code) {
+            var entry = computeProgressEntryFromRawFiles(res.results[code]);
+            var prev = cacheMap[code];
+            if (!prev || JSON.stringify(prev.states) !== JSON.stringify(entry.states)) {
+              cacheMap[code] = { states: entry.states, count: entry.count, total: entry.total, updatedAt: entry.updatedAt };
+              anyChanged = true;
+            }
+            var uObj = udas.find(function (x) { return x.uda === code; });
+            if (uObj && entry.flags) {
+              Object.keys(entry.flags).forEach(function (k) { uObj[k] = entry.flags[k]; });
+            }
+          });
+          try { localStorage.setItem(EXP_CACHE_KEY, JSON.stringify(cacheMap)); } catch (_) {}
+        }
+      }
+
+      if (anyChanged && typeof renderAll === 'function') {
+        renderAll();
+      }
+    } catch (_) {
+    } finally {
+      batchSyncRunning = false;
+    }
+  }
+
+  function maybeAutoRefreshOpenDrawer() {
+    var drawer = el('drawer');
+    if (!drawer || !drawer.classList.contains('open')) return;
+    if (!state.udaCode || state.loading || state.uploadingSlot) return;
+    var now = Date.now();
+    if (now - lastDrawerSyncAt < 4000) return;
+    lastDrawerSyncAt = now;
+    loadExpedienteForCurrentUda(true);
+  }
+
+  window.addEventListener('focus', function () {
+    maybeAutoRefreshOpenDrawer();
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') {
+      maybeAutoRefreshOpenDrawer();
+    }
+  });
+
+  // Mientras tengas abierto el panel de una asignación, revisa Drive solo cada 15 s
+  setInterval(function () {
+    if (document.visibilityState === 'visible') {
+      maybeAutoRefreshOpenDrawer();
+    }
+  }, 15000);
+
+  // Sincronización automática de todas las pastillas verdes al entrar y cada 90 s
+  setTimeout(function () { runBackgroundBatchSync(); }, 3500);
+  setInterval(function () {
+    if (document.visibilityState === 'visible') runBackgroundBatchSync();
+  }, 90000);
 })();

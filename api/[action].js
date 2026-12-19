@@ -1110,12 +1110,46 @@ async function handleExpedienteDrive(req, res, session) {
 
  const body = req.body || {};
  const subAction = String(body.subAction || 'list').trim().toLowerCase();
+ const allUdas = (ctx.stateData?.udas || []).filter(u => u && u.uda !== SYS_CONFIG_CODE);
+
+ if (subAction === 'batch-sync') {
+  const reqItems = Array.isArray(body.items) ? body.items.slice(0, 60) : [];
+  const cleanItems = reqItems
+   .map(x => ({
+    uda: String(x && x.uda || '').trim().slice(0, 80),
+    sucursal: String(x && x.sucursal || '').trim().slice(0, 120),
+    cr: String(x && x.cr || '').trim().slice(0, 40)
+   }))
+   .filter(x => x.uda && !INTERNAL_CODES.has(x.uda));
+  try {
+   const r = await fetch(webhookUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    redirect: 'follow',
+    body: JSON.stringify({
+     token: webhookToken,
+     secret: webhookToken,
+     tipo: 'expediente',
+     action: 'batch-sync',
+     items: cleanItems
+    }),
+    signal: AbortSignal.timeout(45000)
+   });
+   const d = await r.json().catch(() => ({}));
+   if (!r.ok || d.ok === false) {
+    return res.status(502).json({ error: d.error || 'No se pudo sincronizar el lote de expedientes.' });
+   }
+   return res.status(200).json(d);
+  } catch {
+   return res.status(502).json({ error: 'Tiempo agotado al sincronizar lote de expedientes.' });
+  }
+ }
+
  const udaCode = String(body.uda || '').trim();
  if (!udaCode || INTERNAL_CODES.has(udaCode)) {
   return res.status(400).json({ error: 'Código de asignación inválido.' });
  }
 
- const allUdas = (ctx.stateData?.udas || []).filter(u => u && u.uda !== SYS_CONFIG_CODE);
  const targetUda = allUdas.find(u => u.uda === udaCode) || {
   uda: udaCode,
   sucursal: String(body.sucursal || '').trim(),
@@ -1175,7 +1209,7 @@ async function handleExpedienteDrive(req, res, session) {
    token: webhookToken,
    autor: account.username || 'operacion'
   });
- } else if (subAction === 'delete') {
+ } else if (subAction === 'share-preview' || subAction === 'delete') {
   const fileId = String(body.fileId || '').trim();
   if (!fileId || !/^[a-zA-Z0-9_-]{10,120}$/.test(fileId)) {
    return res.status(400).json({ error: 'Identificador de archivo inválido.' });
