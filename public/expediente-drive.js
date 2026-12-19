@@ -299,7 +299,6 @@
         total: reqSlots.length,
         updatedAt: Date.now()
       });
-      if (changedUda && typeof saveData === 'function') saveData();
       if (typeof renderAll === 'function') renderAll();
       if (typeof renderCompletadasView === 'function') renderCompletadasView();
       if (typeof renderCanceladasView === 'function') renderCanceladasView();
@@ -909,10 +908,6 @@
             if (!prev || JSON.stringify(prev.states) !== JSON.stringify(entry.states)) {
               cacheMap[code] = { states: entry.states, count: entry.count, total: entry.total, updatedAt: entry.updatedAt };
               anyChanged = true;
-            }
-            var uObj = udas.find(function (x) { return x.uda === code; });
-            if (uObj && entry.flags) {
-              Object.keys(entry.flags).forEach(function (k) { uObj[k] = entry.flags[k]; });
             }
           });
           try { localStorage.setItem(EXP_CACHE_KEY, JSON.stringify(cacheMap)); } catch (_) {}

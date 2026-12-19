@@ -300,7 +300,7 @@
 
       var sMeta = typeof getUdaScheduleMeta === 'function' ? getUdaScheduleMeta(u) : { hCertProg: u.hCertProg || '', hIni: u.hIni || '', certReagenda: false, certMotivo: '' };
       var certDone = !!u.fVisitaCert || !!u.fCert;
-      var waitingReagenda = !certDone && !!sMeta.certReagenda;
+      var waitingReagenda = !u.fCert && !!sMeta.certReagenda;
 
       // 1. Certificaciones y llegada
       if (u.fAsig) {
@@ -309,11 +309,11 @@
       if (u.fCertProg) {
         var certTime = sMeta.hCertProg || '';
         var certTLbl = formatTimeLabel(certTime);
-        var certBaseBadge = certDone ? 'Cert. lista' : (waitingReagenda ? 'Por reagendar' : 'Visita cert.');
-        var certDetail = certDone
-          ? 'Visita de certificación ya atendida'
-          : (waitingReagenda
-              ? ('Esperando reagendación' + (sMeta.certMotivo ? (' · ' + sMeta.certMotivo) : ''))
+        var certBaseBadge = waitingReagenda ? 'Por reagendar' : (certDone ? 'Cert. lista' : 'Visita cert.');
+        var certDetail = waitingReagenda
+          ? ('Esperando reagendación' + (sMeta.certMotivo ? (' · ' + sMeta.certMotivo) : ''))
+          : (certDone
+              ? 'Visita de certificación ya atendida'
               : 'Programada para levantamiento / certificación');
         pushEv(
           u.fCertProg,

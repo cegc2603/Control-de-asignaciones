@@ -1009,11 +1009,6 @@ function autoSyncDrawerFlow(source) {
         if (typeof updateDrawerChecklistMeter === 'function') updateDrawerChecklistMeter();
     }
 
-    if (source === 'fVisitaCert' && document.getElementById('edit-f-visita-cert')?.value) {
-        const reag = document.getElementById('edit-cert-reagenda');
-        if (reag && !reag.disabled && reag.checked) { reag.checked = false; toggleCertReagenda(); }
-    }
-
     if (cierreOn) {
         if (cur !== 'Por cobrar' && cur !== 'Pagada') setDrawerStatusSmart('Por cobrar');
         return;
@@ -1050,9 +1045,9 @@ window.isMetaVisitEntry = isMetaVisitEntry;
 window.toggleCertReagenda = toggleCertReagenda;
 
 function certificationTag(u){
-    const meta=getUdaScheduleMeta(u);
+    const meta=typeof getUdaScheduleMeta==='function'?getUdaScheduleMeta(u):{hCertProg:u?.hCertProg||'',certReagenda:false,certMotivo:''};
     const complete=!!u.fVisitaCert||!!u.fCert;
-    if(!complete&&meta.certReagenda){
+    if(!u.fCert&&meta.certReagenda){
         const tip=['Esperando reagendación de certificación',meta.certMotivo||'',u.fCertProg?('Última fecha: '+u.fCertProg):''].filter(Boolean).join(' · ');
         const txt='Por reagendar'+(meta.certMotivo?(' · '+meta.certMotivo):'');
         return `<span class="certification-tag reagenda" title="${escapeText(tip)}">${escapeText(txt)}</span>`;
@@ -1065,9 +1060,9 @@ function certificationTag(u){
 }
 
 function compactCertBadge(u){
-    const meta=getUdaScheduleMeta(u);
+    const meta=typeof getUdaScheduleMeta==='function'?getUdaScheduleMeta(u):{hCertProg:u?.hCertProg||'',certReagenda:false,certMotivo:''};
     const complete=!!u.fVisitaCert||!!u.fCert;
-    if(!complete&&meta.certReagenda){
+    if(!u.fCert&&meta.certReagenda){
         const tip=['Esperando reagendación de certificación',meta.certMotivo||'',u.fCertProg?('Última fecha: '+u.fCertProg):''].filter(Boolean).join(' · ');
         return `<span class="certification-tag reagenda" title="${escapeText(tip)}">Por reagendar</span>`;
     }
@@ -1112,7 +1107,7 @@ function computePhases(u) {
     const dPago = parseDate(u.fPago);
 
     const schedMeta = getUdaScheduleMeta(u);
-    const waitingReagenda = !dCert && !u.fVisitaCert && !!schedMeta.certReagenda && !cancelled && !paused && !done;
+    const waitingReagenda = !dCert && !!schedMeta.certReagenda && !cancelled && !paused && !done;
     const dCertLimit = slaCert ? addDays(dAsig, slaCert) : null;
     const certOverdue = !waitingReagenda && !!dCertLimit && !dCert && TODAY > dCertLimit && !cancelled && !paused && !done;
     const certEnd = dCert || (dCertLimit ? ((certOverdue || waitingReagenda) ? maxDate(dCertLimit, TODAY) : dCertLimit) : maxDate(dAsig,TODAY));
@@ -2519,7 +2514,7 @@ function buildUdaTimelineMarkup(u, overrideComment) {
 
     if (u.fAsig) items.push({ date: u.fAsig, sort: u.fAsig + ' 00:00', label: 'Llegada del correo', sub: '', tone: 'done' });
 
-    if (sMeta.certReagenda && !u.fVisitaCert && !u.fCert) {
+    if (sMeta.certReagenda && !u.fCert) {
         items.push({
             date: u.fCertProg || todayISO,
             sort: (u.fCertProg || todayISO) + ' 08:00',
@@ -2765,12 +2760,14 @@ function openDrawer(idx) {
 }
 
 window.syncDrawerBaselineCheckboxes = function () {
-    if (typeof drawerBaseline === 'object' && drawerBaseline && typeof readDrawerState === 'function') {
+    if (typeof drawerBaseline === 'object' && drawerBaseline && Array.isArray(drawerBaseline.fields) && typeof readDrawerState === 'function') {
         const cur = readDrawerState();
-        ['vobo', 'accesos', 'cert', 'caratula', 'actaIni', 'actaEnt', 'ppt'].forEach(k => {
-            if (k in cur) drawerBaseline[k] = cur[k];
-        });
-        if (typeof updateDrawerDirtyState === 'function') updateDrawerDirtyState();
+        const chkIds = new Set(['chk-vobo', 'chk-accesos', 'chk-cert', 'chk-caratula', 'chk-actaini', 'chk-actaent', 'chk-ppt']);
+        const curMap = new Map(cur.fields);
+        drawerBaseline.fields = drawerBaseline.fields.map(([id, val]) => (
+            chkIds.has(id) && curMap.has(id) ? [id, curMap.get(id)] : [id, val]
+        ));
+        if (typeof updateDrawerStatus === 'function') updateDrawerStatus();
     }
 };
 
@@ -2859,8 +2856,13 @@ async function saveDrawerChanges() {
 
     delete u.hCertProg;
     delete u.hIni;
-    const prevMeta = getUdaScheduleMeta(udas[selectedUdaIndex]);
-    const canEditTimes = can('visits.edit');
+    const prevMeta = typeof getUdaScheduleMeta === 'function'
+        ? getUdaScheduleMeta(udas[selectedUdaIndex])
+        : { hCertProg: '', hIni: '', certReagenda: false, certMotivo: '', cierreEnviado: false };
+    const canEditVisitas = can('visits.edit');
+    const canEditDeadlines = can('deadlines.edit');
+    const canEditDocs = can('documents.edit');
+    const canEditMeta = canEditVisitas || canEditDeadlines || canEditDocs;
     u.fAsig = document.getElementById('edit-f-asig').value;
     u.fCertProg = document.getElementById('edit-f-cert-prog').value;
     u.fVisitaCert = document.getElementById('edit-f-visita-cert').value;
@@ -2869,17 +2871,21 @@ async function saveDrawerChanges() {
     u.fCot = document.getElementById('edit-f-cot').value;
     u.fIni = document.getElementById('edit-f-ini').value;
     const cierreEnvOn = !!document.getElementById('edit-cierre-enviado')?.checked && ['Por cobrar', 'Pagada', 'Completado', 'Completada'].includes(u.estatus);
-    const nextMeta = canEditTimes ? {
-        hCertProg: document.getElementById('edit-h-cert-prog')?.value || '',
-        hIni: document.getElementById('edit-h-ini')?.value || '',
-        certReagenda: !!document.getElementById('edit-cert-reagenda')?.checked && !u.fVisitaCert && !u.fCert,
-        certMotivo: (document.getElementById('edit-cert-reagenda')?.checked && !u.fVisitaCert && !u.fCert)
-            ? (document.getElementById('edit-cert-reagenda-motivo')?.value || '')
-            : '',
-        cierreEnviado: cierreEnvOn
+    const reagChecked = !!document.getElementById('edit-cert-reagenda')?.checked;
+    const nextMeta = canEditMeta ? {
+        hCertProg: (canEditDeadlines || canEditVisitas) ? (document.getElementById('edit-h-cert-prog')?.value || '') : prevMeta.hCertProg,
+        hIni: (canEditDeadlines || canEditVisitas) ? (document.getElementById('edit-h-ini')?.value || '') : prevMeta.hIni,
+        certReagenda: (canEditDeadlines || canEditVisitas) ? reagChecked : prevMeta.certReagenda,
+        certMotivo: (canEditDeadlines || canEditVisitas)
+            ? (reagChecked ? (document.getElementById('edit-cert-reagenda-motivo')?.value || '') : '')
+            : prevMeta.certMotivo,
+        cierreEnviado: (canEditDocs || canEditVisitas) ? cierreEnvOn : prevMeta.cierreEnviado
     } : prevMeta;
-    if (canEditTimes) {
-        u.visitas = packVisitasForStorage(drawerVisitas, nextMeta);
+    if (canEditMeta && typeof packVisitasForStorage === 'function') {
+        const baseVisitas = canEditVisitas
+            ? drawerVisitas
+            : (typeof parseRealVisitas === 'function' ? parseRealVisitas(udas[selectedUdaIndex]) : []);
+        u.visitas = packVisitasForStorage(baseVisitas, nextMeta);
     }
     u.fLim = document.getElementById('edit-f-lim').value;
     u.fFin = document.getElementById('edit-f-fin').value;
@@ -2907,7 +2913,12 @@ async function saveDrawerChanges() {
 
     if (typeof Access !== 'undefined' && currentAccount?.role !== 'admin') {
         const original = udas[selectedUdaIndex];
-        for (const key of Object.keys(u)) if (!Access.canWriteField(currentAccount,key,{excel:excelSalePending})) { if (key in original) u[key] = structuredClone(original[key]); else delete u[key]; }
+        for (const key of Object.keys(u)) {
+            if (key === 'visitas' && canEditMeta) continue;
+            if (!Access.canWriteField(currentAccount,key,{excel:excelSalePending})) {
+                if (key in original) u[key] = structuredClone(original[key]); else delete u[key];
+            }
+        }
     }
     const validationError = Core.validateRecord('udas', u);
     if (validationError) return showDrawerError(validationError);
@@ -2916,7 +2927,7 @@ async function saveDrawerChanges() {
     setDrawerSaving(true);
     try{
         const success=await saveData();
-        if(success){const saved=udas[selectedUdaIndex];const cBox=document.getElementById('edit-cierre-enviado');if(cBox)cBox.checked=!!(getUdaScheduleMeta(saved).cierreEnviado||['Por cobrar','Pagada','Completado','Completada'].includes(saved.estatus));if(typeof updateDrawerHeaderStatus==='function')updateDrawerHeaderStatus();renderDrawerTimeline(saved);const drSuc=document.getElementById('drawer-sucursal');if(drSuc)drSuc.textContent=saved.sucursal;document.getElementById('drawer-cr').textContent=`CR ${saved.cr}${saved.os ? ' · OS ' + saved.os : ''} · ${DocTools.stateName(saved.region)}`;document.getElementById('drawer-desc').textContent=saved.desc;if(typeof renderDrawerGastos==='function')renderDrawerGastos(saved.uda,saved.venta||0);excelSalePending=false;renderWorkDocuments();drawerBaseline=readDrawerState();if(formDraft?.scope==='drawer')formDraft=null;persistDraft();updateDrawerStatus('Cambios guardados en el servidor.');}
+        if(success){const saved=udas[selectedUdaIndex];const cBox=document.getElementById('edit-cierre-enviado');if(cBox)cBox.checked=!!((typeof getUdaScheduleMeta==='function'?getUdaScheduleMeta(saved).cierreEnviado:false)||['Por cobrar','Pagada','Completado','Completada'].includes(saved.estatus));if(typeof updateDrawerHeaderStatus==='function')updateDrawerHeaderStatus();if(typeof renderDrawerTimeline==='function')renderDrawerTimeline(saved);const drSuc=document.getElementById('drawer-sucursal');if(drSuc)drSuc.textContent=saved.sucursal;document.getElementById('drawer-cr').textContent=`CR ${saved.cr}${saved.os ? ' · OS ' + saved.os : ''} · ${DocTools.stateName(saved.region)}`;document.getElementById('drawer-desc').textContent=saved.desc;if(typeof renderDrawerGastos==='function')renderDrawerGastos(saved.uda,saved.venta||0);excelSalePending=false;renderWorkDocuments();drawerBaseline=readDrawerState();if(formDraft?.scope==='drawer')formDraft=null;persistDraft();updateDrawerStatus('Cambios guardados en el servidor.');}
         else showDrawerError(document.getElementById('sync-status').textContent);
     }catch(error){showDrawerError(error.message);}
     finally{setDrawerSaving(false);}

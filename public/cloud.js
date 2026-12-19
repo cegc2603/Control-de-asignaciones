@@ -15,7 +15,8 @@ function api(action,payload={}){
  return request;
 }
 async function apiRequest(action,payload={}){
- let response;try{response=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),credentials:'same-origin',signal:AbortSignal.timeout(25000)});}catch(error){throw new Error(['TimeoutError','AbortError'].includes(error.name)?'El servidor tardó demasiado. Tu borrador está conservado; reintenta guardar.':'Sin conexión con el servidor. Tu borrador está conservado; reintenta guardar.');}
+ const timeoutMs=action==='expediente-drive'?50000:25000;
+ let response;try{response=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),credentials:'same-origin',signal:AbortSignal.timeout(timeoutMs)});}catch(error){throw new Error(['TimeoutError','AbortError'].includes(error.name)?'El servidor tardó demasiado. Tu borrador está conservado; reintenta guardar.':'Sin conexión con el servidor. Tu borrador está conservado; reintenta guardar.');}
  let data;try{data=await response.json();}catch{throw new Error('Respuesta inválida del servidor. Reintenta; tu borrador está conservado.');}
  const account=data.account||(['login','session'].includes(action)&&data.username?data:null);if(account&&typeof acceptAccount==='function')data.accessChanged=acceptAccount(account);
  if(!response.ok){if(response.status===401&&action!=='login'&&currentAccount&&typeof acceptAccount==='function')acceptAccount({...currentAccount,enabled:false});const e=new Error(data.error||'No se pudo completar la operación.');e.status=response.status;throw e;}return data;
